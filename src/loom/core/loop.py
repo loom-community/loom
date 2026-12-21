@@ -202,8 +202,8 @@ class AgentLoop:
                 if value is None:
                     return {"error": "unknown_artifact_id", "artifact_id": artifact_id}
                 text = value if isinstance(value, str) else repr(value)
-                return {"artifact_id": artifact_id, "offset": offset,
-                        "content": text[offset:offset + limit], "total_size": len(text)}
+                chunk = text[offset:offset + min(limit, 3500)]
+                return f"[artifact {artifact_id} offset={offset} total={len(text)}]\n{chunk}"
             self.registry.add(Tool(
                 "read_artifact",
                 "Read a chunk of an offloaded tool-result artifact by artifact_id (offset/limit paging).",

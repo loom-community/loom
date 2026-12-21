@@ -67,7 +67,7 @@ TASKS = {
     'T2_longdoc': (
         'Use read_doc with doc_id "report" and answer: what is the vault code, who is the '
         'approver, and what is the budget ceiling? Reply with all three facts.',
-        lambda out, ws: all(x in out for x in ('4815', 'Lin', '92000'))),
+        lambda out, ws: all(x in out.replace(',', '') for x in ('4815', 'Lin', '92000'))),
     'T3_coding': (
         'In the workspace there is calc.py with a bug: add(a,b) returns a-b. '
         'Fix it so add returns a+b, then verify by running python3 -c "from calc import add; print(add(2,3))" '
