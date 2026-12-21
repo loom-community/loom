@@ -21,8 +21,12 @@ class SummarizationMiddleware:
         self.max_chars, self.max_tokens, self.tail_messages = max_chars, max_tokens, tail_messages
         self.summarizer, self.journal = summarizer, journal
         from loom.core.tools import Tool
-        def read_offloaded_history(key: str) -> list:
-            return self.store.get(key)
+        def read_offloaded_history(key: str):
+            try:
+                return self.store.get(key)
+            except KeyError:
+                return {"error": "unknown_offloaded_history_key", "key": key,
+                        "available_keys": list(self.store._store)}
         self.tools = [Tool("read_offloaded_history",
                            "Read history messages offloaded by summarization, by key.",
                            read_offloaded_history, side_effect="read",

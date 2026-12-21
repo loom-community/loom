@@ -31,7 +31,7 @@ class LocalSandbox:
         self.limits = limits or SandboxLimits()
 
     def _check_cwd(self, cwd):
-        path = Path(cwd or os.getcwd()).resolve()
+        path = Path(cwd).resolve() if cwd else (self.allowed_paths[0] if self.allowed_paths else Path(os.getcwd()).resolve())
         if self.allowed_paths and not any(path == p or p in path.parents for p in self.allowed_paths):
             raise PermissionError(f"path is not sandbox-allowed: {path}")
         return path

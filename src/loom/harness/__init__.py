@@ -73,7 +73,8 @@ def coding_agent(*, model, tools=(), sandbox=None, workspace=None, budget=None, 
                 "stderr": result.stderr, "timed_out": result.timed_out}
 
     def write_file(path: str, content: str) -> dict[str, Any]:
-        target = Path(path).resolve()
+        raw = Path(path)
+        target = raw.resolve() if raw.is_absolute() or not sandbox.allowed_paths else (sandbox.allowed_paths[0] / raw).resolve()
         if sandbox.allowed_paths and not any(target == root or root in target.parents
                                              for root in sandbox.allowed_paths):
             raise PermissionError(f"path is sandbox-not-allowed: {target}")
