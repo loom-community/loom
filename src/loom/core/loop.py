@@ -195,6 +195,24 @@ class AgentLoop:
         self.output_retries = output_retries
         self.prepare = prepare
         self.messages: list[dict[str, Any]] = []
+        if "read_artifact" not in {t.name for t in self.registry._tools.values()}:
+            from .tools import Tool
+            def read_artifact(artifact_id: str, offset: int = 0, limit: int = 4000):
+                value = self.context.artifacts.get(artifact_id)
+                if value is None:
+                    return {"error": "unknown_artifact_id", "artifact_id": artifact_id}
+                text = value if isinstance(value, str) else repr(value)
+                return {"artifact_id": artifact_id, "offset": offset,
+                        "content": text[offset:offset + limit], "total_size": len(text)}
+            self.registry.add(Tool(
+                "read_artifact",
+                "Read a chunk of an offloaded tool-result artifact by artifact_id (offset/limit paging).",
+                read_artifact, side_effect="read",
+                schema={"type": "object",
+                        "properties": {"artifact_id": {"type": "string"},
+                                       "offset": {"type": "integer"},
+                                       "limit": {"type": "integer"}},
+                        "required": ["artifact_id"]}))
         self._pending: dict[str, list[DeferredToolRequest]] = {}
         self._pending_recovery: dict[str, list[DeferredToolRequest]] = {}
         self._turn = 0
