@@ -30,11 +30,18 @@ def test_summarization_protects_first_user_instruction():
             [{"role": "user", "content": "TASK: find vault code"}]
             + [{"role": "tool", "content": "x" * 500} for _ in range(10)]
             + [{"role": "user", "content": "continue"}])
-    class Ctx:
-        def __init__(self): self.values = {}
+    class Ctx: values = {}
     async def call(req):
         seen["messages"] = list(req.messages); return "ok"
     mw = SummarizationMiddleware(max_messages=4, max_chars=1000, tail_messages=1)
     asyncio.run(mw.on_model_call(Ctx(), Req(), call))
     contents = [str(m.get("content", "")) for m in seen["messages"]]
     assert any("TASK: find vault code" in c for c in contents)
+
+
+def test_offloaded_history_readable_via_tool():
+    mw = SummarizationMiddleware()
+    key = mw.store.put([{"role": "tool", "content": "needle"}])
+    tool = mw.tools[0]
+    assert tool.name == "read_offloaded_history"
+    assert asyncio.run(tool.call(key=key))[0]["content"] == "needle"

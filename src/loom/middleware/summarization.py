@@ -20,6 +20,14 @@ class SummarizationMiddleware:
         self.max_messages = max_messages; self.store = store or OffloadedHistory()
         self.max_chars, self.max_tokens, self.tail_messages = max_chars, max_tokens, tail_messages
         self.summarizer, self.journal = summarizer, journal
+        from loom.core.tools import Tool
+        def read_offloaded_history(key: str) -> list:
+            return self.store.get(key)
+        self.tools = [Tool("read_offloaded_history",
+                           "Read history messages offloaded by summarization, by key.",
+                           read_offloaded_history, side_effect="read",
+                           schema={"type": "object", "properties": {"key": {"type": "string"}},
+                                   "required": ["key"]})]
 
     def _estimate(self, messages): return sum(len(str(m.get("content", ""))) for m in messages)
 
@@ -43,7 +51,7 @@ class SummarizationMiddleware:
                 digest = hashlib.sha256(repr(middle).encode()).hexdigest()[:12]
                 summary = f"[loom:summary deterministic-offline] {len(middle)} messages sha256:{digest}"
             key = self.store.put(middle)
-            request.messages[:] = protected + [{"role": "system", "content": summary, "offloaded_history": key}] + tail
+            request.messages[:] = protected + [{"role": "system", "content": summary + f" [offloaded_history key={key}; use read_offloaded_history to retrieve]", "offloaded_history": key}] + tail
             values = getattr(context, "values", context.metadata)
             values.setdefault("offloaded_history", []).append(key)
             if self.journal: self.journal.append("history_compacted", removed=len(middle), kept=len(request.messages), summary_hash=hashlib.sha256(str(summary).encode()).hexdigest())
