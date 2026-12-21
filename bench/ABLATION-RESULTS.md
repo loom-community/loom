@@ -1,7 +1,7 @@
 # LOOM middleware ablation results
 
 Run date: 2026-12-21  
-Script: [`middleware_ablation.py`](middleware_ablation.py). Raw rows: [`ablation-results.json`](ablation-results.json) (24 rows; now the round-3 subset rerun — second-round 72 rows are in git history at `253a4c4`, first-round rows at `8fd4a18`, earlier tables below are retained).  
+Script: [`middleware_ablation.py`](middleware_ablation.py). Raw rows: [`ablation-results.json`](ablation-results.json) (36 rows; now the round-4 subset rerun — round-3 24 rows are in git history at `efefcc6`, second-round 72 rows at `253a4c4`, first-round rows at `8fd4a18`, earlier tables below are retained).  
 Setup: real model via `OpenAICompatibleModel.from_env()`, same loop/tools/budget for every config
 (`Budget(steps=40, tokens=120_000, wall_s=240)`), 3 reps per cell, deterministic success checks.
 
@@ -193,6 +193,63 @@ on this one coding task after the sandbox-path fix, with loop termination
 as the remaining defect; summarization's long-document value is still
 unproven because T2 remains blocked on the core artifact read path, not on
 compaction itself.
+
+
+## Round 4 subset rerun (2026-12-22, after `0f6dbf7`)
+
+Change since round 3: `0f6dbf7` — the core loop now registers a builtin
+`read_artifact` paging tool (`artifact_id`, `offset`, `limit=4000`) for
+offloaded tool results, directly addressing finding 4's missing core
+artifact read path. Subset only: `simple`, `summarization` and `deep`
+x 4 tasks x 3 reps (36 rows), same setup otherwise. `planning`,
+`filesystem` and `coding` were not rerun in this round.
+
+**Verdict: T2 did not turn green for any config.** All three configs
+scored 0/3 on `T2_longdoc`, and all 9 T2 rows ended `steps_exceeded` —
+the same end state as round 3's summarization rows. Exposing the artifact
+read tool was not sufficient; whether the model pages through the artifact
+without converging, re-reads chunks, or never synthesizes the three needle
+facts needs a trace-level look, which the summary rows alone cannot settle.
+
+Four-round comparison of T2 (the target cell of rounds 2-4):
+
+| Config | Round 1 (`8fd4a18`) | Round 2 post-fix (`253a4c4`) | Round 3 subset (after `bca5ae2`) | Round 4 subset (after `0f6dbf7`) |
+|---|---|---|---|---|
+| `simple` T2_longdoc | 0/3, avg 15,112 tokens, avg wall 79s | 0/3, avg 10,898 tokens, avg wall 67s | not rerun | **0/3, `steps_exceeded` 3/3, avg 16,879 tokens, avg wall 81s** |
+| `summarization` T2_longdoc | 0/3, avg 3,905 tokens, avg wall 41s, answered with a bare greeting | 0/3, `tool_failed` 3/3 (core artifact UUID passed as history key), avg 9,369 tokens, avg wall 61s | 0/3, `steps_exceeded` 3/3, avg 15,068 tokens, avg wall 82s | **0/3, `steps_exceeded` 3/3, avg 13,411 tokens, avg wall 82s** |
+| `deep` T2_longdoc | 0/3, avg 10,994 tokens, avg wall 67s | 0/3, avg 13,967 tokens, avg wall 71s | not rerun | **0/3, `steps_exceeded` 3/3, avg 17,207 tokens, avg wall 87s** |
+
+Everything else in the subset held its earlier pattern: T1 3/3 for all
+three configs (simple avg 672 tokens / 8s, summarization 731 / 11s, deep
+928 / 9s — simple still cheapest); T3 0/3 for all three (none of these
+configs exposes workspace file tools, so this is by design); T4 only
+`deep` 3/3 (avg wall 52s), simple and summarization 0/3. Subset totals:
+simple 3/12, summarization 3/12, deep 6/12 — identical to rounds 1-2.
+Summarization used ~21% fewer T2 tokens than simple this round (13,411 vs
+16,879) at the same wall time, but with success still 0/3 that is a cost
+difference on a failing task, not evidence the layer works.
+
+## Final ablation conclusion (four rounds)
+
+- **Filesystem is the only layer with a clean, decisive win**: T4 memory
+  0/3 -> 3/3 whenever `FilesystemMiddleware` is present (rounds 1-2
+  filesystem and deep; round 4 deep again 3/3), and nothing else moves T4.
+- **The coding preset is proven on this one coding task** after the
+  sandbox-path fix (round 3: `coding` T3 3/3), with loop termination after
+  task completion as the remaining defect; it was not rerun in round 4.
+- **Planning showed no measurable benefit** in rounds 1-2 and only added
+  tokens; these tasks are not long-horizon enough to judge it in general.
+- **Summarization's long-document value remains unproven.** T2 stayed 0/3
+  for every config in all four rounds, through three successive fixes
+  (instruction protection + history read tool, structured unknown-key
+  error, builtin `read_artifact` paging). The blocker has moved from "no
+  read path exists" to "the loop does not converge within 40 steps even
+  with a read path", so T2 currently measures loop/paging behaviour, not
+  compaction. Next step is trace-level diagnosis of a T2 run before any
+  further middleware conclusion — and before claiming `read_artifact`
+  closes finding 4.
+- **T1 needs no middleware** in every round; simple is consistently the
+  cheapest passing config.
 
 ## Caveats
 
