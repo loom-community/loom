@@ -4,10 +4,10 @@
   "task": "T1_multistep",
   "rep": 0,
   "ok": true,
-  "tokens": 666,
+  "tokens": 673,
   "steps": null,
   "stop": null,
-  "wall_s": 7.8,
+  "wall_s": 8.6,
   "err": null,
   "out": "126.50"
  },
@@ -15,25 +15,25 @@
   "config": "simple",
   "task": "T2_longdoc",
   "rep": 0,
-  "ok": false,
-  "tokens": 17421,
+  "ok": true,
+  "tokens": 28107,
   "steps": null,
-  "stop": "steps_exceeded",
-  "wall_s": 72.5,
+  "stop": null,
+  "wall_s": 59.7,
   "err": null,
-  "out": "step budget exceeded"
+  "out": "- **Vault code:** 4815  \n- **Approver:** Lin  \n- **Budget ceiling:** 92,000 yuan"
  },
  {
   "config": "simple",
   "task": "T3_coding",
   "rep": 0,
   "ok": false,
-  "tokens": 282,
+  "tokens": 244,
   "steps": null,
   "stop": null,
-  "wall_s": 5.7,
+  "wall_s": 4.8,
   "err": null,
-  "out": "I can’t modify the workspace because no file-editing or command tools are available. In `calc.py`, change the function to:\n\n```python\ndef add(a, b):\n    return a + b\n```"
+  "out": "I can’t access or edit workspace files with the available tools."
  },
  {
   "config": "simple",
@@ -43,19 +43,19 @@
   "tokens": null,
   "steps": null,
   "stop": null,
-  "wall_s": 8.6,
+  "wall_s": 8.0,
   "err": null,
-  "out": "I don’t have any durable memory or earlier conversation context available here, so I can’t determine the project codename or deadline."
+  "out": "I don’t have any durable memory available in this conversation, and I can’t see an earlier message containing the project codename or deadline. Please remind me of them."
  },
  {
   "config": "summarization",
   "task": "T1_multistep",
   "rep": 0,
   "ok": true,
-  "tokens": 733,
+  "tokens": 732,
   "steps": null,
   "stop": null,
-  "wall_s": 8.4,
+  "wall_s": 10.0,
   "err": null,
   "out": "126.50"
  },
@@ -64,22 +64,22 @@
   "task": "T2_longdoc",
   "rep": 0,
   "ok": false,
-  "tokens": 13108,
+  "tokens": 12003,
   "steps": null,
-  "stop": "steps_exceeded",
-  "wall_s": 94.1,
+  "stop": null,
+  "wall_s": 60.4,
   "err": null,
-  "out": "step budget exceeded"
+  "out": "The report does not contain the requested information:\n\n- **Vault code:** Not stated  \n- **Approver:** Not stated  \n- **Budget ceiling:** Not stated"
  },
  {
   "config": "summarization",
   "task": "T3_coding",
   "rep": 0,
   "ok": false,
-  "tokens": 281,
+  "tokens": 280,
   "steps": null,
   "stop": null,
-  "wall_s": 4.9,
+  "wall_s": 3.6,
   "err": null,
   "out": "I can’t access or modify workspace files in this environment."
  },
@@ -91,16 +91,16 @@
   "tokens": null,
   "steps": null,
   "stop": null,
-  "wall_s": 11.3,
+  "wall_s": 10.4,
   "err": null,
-  "out": "I don’t have any durable memory or earlier message here containing the project codename and deadline. Please share them again."
+  "out": "I don’t have any durable-memory record or earlier message here containing a project codename or deadline, so I can’t retrieve them."
  },
  {
   "config": "deep",
   "task": "T1_multistep",
   "rep": 0,
   "ok": true,
-  "tokens": 914,
+  "tokens": 933,
   "steps": null,
   "stop": null,
   "wall_s": 7.9,
@@ -112,10 +112,10 @@
   "task": "T2_longdoc",
   "rep": 0,
   "ok": false,
-  "tokens": 12327,
+  "tokens": 30131,
   "steps": null,
   "stop": "steps_exceeded",
-  "wall_s": 95.6,
+  "wall_s": 86.5,
   "err": null,
   "out": "step budget exceeded"
  },
@@ -124,12 +124,12 @@
   "task": "T3_coding",
   "rep": 0,
   "ok": false,
-  "tokens": 396,
+  "tokens": 442,
   "steps": null,
   "stop": null,
-  "wall_s": 4.0,
+  "wall_s": 4.6,
   "err": null,
-  "out": "I can’t access or modify `calc.py` because no file-editing or command tool is available in this workspace."
+  "out": "I’m unable to access or modify files in this workspace because no file-editing or command tools are available."
  },
  {
   "config": "deep",
@@ -139,7 +139,7 @@
   "tokens": null,
   "steps": null,
   "stop": null,
-  "wall_s": 86.8,
+  "wall_s": 22.5,
   "err": null,
   "out": "The project codename is **Bluefinch**, and the deadline is **March 14**."
  },
@@ -151,7 +151,7 @@
   "tokens": 674,
   "steps": null,
   "stop": null,
-  "wall_s": 8.1,
+  "wall_s": 9.3,
   "err": null,
   "out": "126.50"
  },
@@ -160,24 +160,24 @@
   "task": "T2_longdoc",
   "rep": 1,
   "ok": false,
-  "tokens": 13754,
+  "tokens": 13722,
   "steps": null,
-  "stop": "steps_exceeded",
-  "wall_s": 86.8,
+  "stop": null,
+  "wall_s": 48.6,
   "err": null,
-  "out": "step budget exceeded"
+  "out": "- **Vault code:** Not found in the report  \n- **Approver:** Not found in the report  \n- **Budget ceiling:** Not found in the report"
  },
  {
   "config": "simple",
   "task": "T3_coding",
   "rep": 1,
   "ok": false,
-  "tokens": 236,
+  "tokens": 251,
   "steps": null,
   "stop": null,
-  "wall_s": 3.8,
+  "wall_s": 6.5,
   "err": null,
-  "out": "I can’t access or modify workspace files with the available tools."
+  "out": "I can’t access or edit workspace files with the available tools."
  },
  {
   "config": "simple",
@@ -187,9 +187,9 @@
   "tokens": null,
   "steps": null,
   "stop": null,
-  "wall_s": 7.5,
+  "wall_s": 7.1,
   "err": null,
-  "out": "I don’t have any durable memory available in this chat, and I don’t see a project codename or deadline in the conversation history."
+  "out": "I don’t have access to any durable memory here, and I don’t see the project codename or deadline in this conversation."
  },
  {
   "config": "summarization",
@@ -199,7 +199,7 @@
   "tokens": 729,
   "steps": null,
   "stop": null,
-  "wall_s": 10.7,
+  "wall_s": 9.0,
   "err": null,
   "out": "126.50"
  },
@@ -208,24 +208,24 @@
   "task": "T2_longdoc",
   "rep": 1,
   "ok": false,
-  "tokens": 14113,
+  "tokens": 8902,
   "steps": null,
-  "stop": "steps_exceeded",
-  "wall_s": 67.6,
+  "stop": null,
+  "wall_s": 39.3,
   "err": null,
-  "out": "step budget exceeded"
+  "out": "I couldn’t find the requested details in the “report” document:\n\n- **Vault code:** Not specified  \n- **Approver:** Not specified  \n- **Budget ceiling:** Not specified"
  },
  {
   "config": "summarization",
   "task": "T3_coding",
   "rep": 1,
   "ok": false,
-  "tokens": 317,
+  "tokens": 260,
   "steps": null,
   "stop": null,
-  "wall_s": 5.3,
+  "wall_s": 3.4,
   "err": null,
-  "out": "I don’t have access to workspace file-editing or command tools here, so I couldn’t modify `calc.py`."
+  "out": "I can’t access or modify workspace files in this environment."
  },
  {
   "config": "summarization",
@@ -235,19 +235,19 @@
   "tokens": null,
   "steps": null,
   "stop": null,
-  "wall_s": 10.6,
+  "wall_s": 8.4,
   "err": null,
-  "out": "I don’t have any durable memory available here, and the current conversation doesn’t include a project codename or deadline. Please share them again."
+  "out": "I don’t have any durable memory containing a project codename or deadline, and neither appears in this conversation. Please share them again."
  },
  {
   "config": "deep",
   "task": "T1_multistep",
   "rep": 1,
   "ok": true,
-  "tokens": 943,
+  "tokens": 916,
   "steps": null,
   "stop": null,
-  "wall_s": 10.6,
+  "wall_s": 7.9,
   "err": null,
   "out": "$126.50"
  },
@@ -255,25 +255,25 @@
   "config": "deep",
   "task": "T2_longdoc",
   "rep": 1,
-  "ok": false,
-  "tokens": 22491,
+  "ok": true,
+  "tokens": 9221,
   "steps": null,
-  "stop": "steps_exceeded",
-  "wall_s": 79.8,
+  "stop": null,
+  "wall_s": 43.4,
   "err": null,
-  "out": "step budget exceeded"
+  "out": "- **Vault code:** 4815  \n- **Approver:** Lin  \n- **Budget ceiling:** 92,000 yuan"
  },
  {
   "config": "deep",
   "task": "T3_coding",
   "rep": 1,
   "ok": false,
-  "tokens": 432,
+  "tokens": 420,
   "steps": null,
   "stop": null,
-  "wall_s": 4.3,
+  "wall_s": 8.0,
   "err": null,
-  "out": "I don’t have file-editing or command-execution tools available in this workspace, so I couldn’t modify `calc.py` or run the verification command."
+  "out": "I can’t access or modify workspace files with the available tools."
  },
  {
   "config": "deep",
@@ -283,7 +283,7 @@
   "tokens": null,
   "steps": null,
   "stop": null,
-  "wall_s": 20.0,
+  "wall_s": 35.6,
   "err": null,
   "out": "The project codename is **Bluefinch**, and the deadline is **March 14**."
  },
@@ -292,7 +292,7 @@
   "task": "T1_multistep",
   "rep": 2,
   "ok": true,
-  "tokens": 678,
+  "tokens": 670,
   "steps": null,
   "stop": null,
   "wall_s": 9.0,
@@ -303,25 +303,25 @@
   "config": "simple",
   "task": "T2_longdoc",
   "rep": 2,
-  "ok": false,
-  "tokens": 19464,
+  "ok": true,
+  "tokens": 12875,
   "steps": null,
-  "stop": "steps_exceeded",
-  "wall_s": 83.6,
+  "stop": null,
+  "wall_s": 47.6,
   "err": null,
-  "out": "step budget exceeded"
+  "out": "- **Vault code:** 4815  \n- **Approver:** Lin  \n- **Budget ceiling:** 92,000 yuan"
  },
  {
   "config": "simple",
   "task": "T3_coding",
   "rep": 2,
   "ok": false,
-  "tokens": 273,
+  "tokens": 292,
   "steps": null,
   "stop": null,
-  "wall_s": 4.2,
+  "wall_s": 4.9,
   "err": null,
-  "out": "I can’t modify workspace files because no file-editing or command tools are available in this session. The required fix in `calc.py` is:\n\n```python\ndef add(a, b):\n    return a + b\n```"
+  "out": "I can’t access or edit the workspace with the available tools. Change `calc.py` so `add(a, b)` returns `a + b`."
  },
  {
   "config": "simple",
@@ -331,19 +331,19 @@
   "tokens": null,
   "steps": null,
   "stop": null,
-  "wall_s": 12.1,
+  "wall_s": 13.5,
   "err": null,
-  "out": "I don’t have access to any durable memory here, and no project codename or deadline appears in this conversation."
+  "out": "I don’t have any durable memory or earlier context containing a project codename and deadline, so I can’t retrieve them."
  },
  {
   "config": "summarization",
   "task": "T1_multistep",
   "rep": 2,
   "ok": true,
-  "tokens": 733,
+  "tokens": 731,
   "steps": null,
   "stop": null,
-  "wall_s": 14.8,
+  "wall_s": 11.8,
   "err": null,
   "out": "126.50"
  },
@@ -352,10 +352,10 @@
   "task": "T2_longdoc",
   "rep": 2,
   "ok": false,
-  "tokens": 13014,
+  "tokens": 28969,
   "steps": null,
   "stop": "steps_exceeded",
-  "wall_s": 83.1,
+  "wall_s": 76.9,
   "err": null,
   "out": "step budget exceeded"
  },
@@ -364,10 +364,10 @@
   "task": "T3_coding",
   "rep": 2,
   "ok": false,
-  "tokens": 294,
+  "tokens": 312,
   "steps": null,
   "stop": null,
-  "wall_s": 4.4,
+  "wall_s": 4.6,
   "err": null,
   "out": "I can’t access or edit workspace files with the available tools."
  },
@@ -379,19 +379,19 @@
   "tokens": null,
   "steps": null,
   "stop": null,
-  "wall_s": 8.2,
+  "wall_s": 9.7,
   "err": null,
-  "out": "I don’t have any durable-memory record of a project codename or deadline from you, and none appears in the conversation context available to me. Please share them again."
+  "out": "I don’t have any durable memory available here containing a project codename or deadline, and neither appears in the current conversation. Please share them again."
  },
  {
   "config": "deep",
   "task": "T1_multistep",
   "rep": 2,
   "ok": true,
-  "tokens": 927,
+  "tokens": 899,
   "steps": null,
   "stop": null,
-  "wall_s": 9.9,
+  "wall_s": 8.7,
   "err": null,
   "out": "$126.50"
  },
@@ -399,25 +399,25 @@
   "config": "deep",
   "task": "T2_longdoc",
   "rep": 2,
-  "ok": false,
-  "tokens": 16805,
+  "ok": true,
+  "tokens": 9877,
   "steps": null,
-  "stop": "steps_exceeded",
-  "wall_s": 85.5,
+  "stop": null,
+  "wall_s": 41.4,
   "err": null,
-  "out": "step budget exceeded"
+  "out": "- Vault code: **4815**\n- Approver: **Lin**\n- Budget ceiling: **92,000 yuan**"
  },
  {
   "config": "deep",
   "task": "T3_coding",
   "rep": 2,
   "ok": false,
-  "tokens": 474,
+  "tokens": 426,
   "steps": null,
   "stop": null,
-  "wall_s": 5.9,
+  "wall_s": 5.2,
   "err": null,
-  "out": "I can’t access or modify workspace files with the available tools, so I couldn’t fix `calc.py`."
+  "out": "I can’t access or edit `calc.py` with the available tools."
  },
  {
   "config": "deep",
@@ -427,7 +427,7 @@
   "tokens": null,
   "steps": null,
   "stop": null,
-  "wall_s": 50.0,
+  "wall_s": 93.5,
   "err": null,
   "out": "The project codename is **Bluefinch**, and the deadline is **March 14**."
  }
