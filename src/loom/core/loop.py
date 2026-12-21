@@ -341,7 +341,7 @@ class AgentLoop:
                     policy_decision = self.policy.check(action)
                     if policy_decision == "deny":
                         raise PolicyDenied(f"tool denied: {tool.name}")
-                    decision = "require_approval" if tool.requires_approval else policy_decision
+                    decision = "require_approval" if tool.requires_approval and not self.policy.is_approved(action) else policy_decision
                     item = DeferredToolRequest(tool.name, args, action)
                     (pending if decision == "require_approval" else immediate).append(item)
                 if pending:

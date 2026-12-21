@@ -30,6 +30,8 @@ class SummarizationMiddleware:
         if len(request.messages) <= self.max_messages and self._estimate(request.messages) <= limit:
             return await call(request)
         protected = [m for m in request.messages if m.get("role") == "system" or str(m.get("content", "")).startswith("[loom:")]
+        first_user = next((m for m in request.messages if m.get("role") == "user"), None)
+        if first_user is not None and first_user not in protected: protected.append(first_user)
         tail = request.messages[-self.tail_messages:] if self.tail_messages else []
         middle = [m for m in request.messages if m not in protected and m not in tail]
         if not middle: return await call(request)

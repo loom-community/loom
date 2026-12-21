@@ -50,7 +50,7 @@ async def main() -> None:
     compacted = [event["kind"] for event in long_journal.events if event["kind"] == "history_compacted"]
     offload_keys = long_agent.loop.context.metadata.get("offloaded_history", [])
     readback = summarizer.store.get(offload_keys[-1]) if offload_keys else []
-    expected_middle = [m for m in before if not str(m.get("content", "")).startswith("[loom:")]
+    expected_middle = before[2:]  # protected seed + first user instruction stay; rest offloaded
     print("plan", [event["kind"] for event in agent.loop.journal.events if event["kind"].startswith("plan_")])
     print("memory", (root / ".loom" / "memory.md").read_text())
     print("compression", compacted)

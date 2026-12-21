@@ -28,6 +28,9 @@ class Policy:
         """Remember an exact validated tool payload, never a looser pattern."""
         self._approved.add(self._fingerprint(action))
 
+    def is_approved(self, action: Action) -> bool:
+        return self._fingerprint(action) in self._approved
+
     def check(self, action: Action) -> Decision:
         effect = action.args.get("side_effect")
         if any(rule(action) for rule in self._deny_rules):
