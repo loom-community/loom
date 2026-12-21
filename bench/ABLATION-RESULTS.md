@@ -1,7 +1,7 @@
 # LOOM middleware ablation results
 
 Run date: 2026-12-21  
-Script: [`middleware_ablation.py`](middleware_ablation.py). Raw rows: [`ablation-results.json`](ablation-results.json) (72 rows).  
+Script: [`middleware_ablation.py`](middleware_ablation.py). Raw rows: [`ablation-results.json`](ablation-results.json) (72 rows; now the post-fix rerun — first-round rows are in git history at `8fd4a18`, first-round tables below are retained).  
 Setup: real model via `OpenAICompatibleModel.from_env()`, same loop/tools/budget for every config
 (`Budget(steps=40, tokens=120_000, wall_s=240)`), 3 reps per cell, deterministic success checks.
 
@@ -107,6 +107,41 @@ If a coding agent also needs durable memory, add it explicitly:
 `coding_agent(..., middleware=[FilesystemMiddleware(workspace)])`.
 Next step before claiming the preset works: fix the deferred-approval completion path and
 rerun T3 alone; rerun T2 after exposing an artifact read tool.
+
+## Post-fix rerun (2026-12-21, after fixes)
+
+Changes since the first run: `4ef33f3` (approved tool payload is not re-deferred;
+summarization protects the first user instruction), `f17e2f0`
+(`read_offloaded_history` tool for summarization offload), and the bench
+auto-approve loop raised from `range(10)` to `range(30)`. Same setup otherwise:
+6 configs x 4 tasks x 3 reps, real model, same budget.
+
+**Verdict: neither target cell turned green, and no success cell changed at all.**
+The success matrix is identical to the first run (T1 3/3 everywhere;
+filesystem/deep T4 3/3; everything else 0/3; totals 3/12, 3/12, 6/12, 3/12,
+6/12, 3/12). The fixes changed the failure modes, not the outcomes:
+
+| Cell | First run | Post-fix rerun |
+|---|---|---|
+| `coding` T3_coding | 0/3, ended in `DeferredToolRequests` after up to 10 auto-approved resumes, tokens unrecorded, avg wall 61s | **0/3, `steps_exceeded` 3/3**, avg 19,972 tokens, avg wall 106s |
+| `summarization` T2_longdoc | 0/3, avg 3,905 tokens, avg wall 41s, answered with a bare greeting (needle compacted away) | **0/3, `tool_failed` 3/3** (`read_offloaded_history: '<uuid>'`), avg 9,369 tokens, avg wall 61s |
+
+Reading of the two failure-mode changes:
+
+- **coding T3** no longer stalls in the deferred-approval end state; it now
+  runs until the 40-step budget is exhausted without fixing `calc.py`. The
+  blocker moved from the approval/completion path to whatever the loop spends
+  its steps on — that needs a trace-level look before claiming the preset works.
+- **summarization T2** now reaches for `read_offloaded_history`, but every call
+  fails with a bare UUID: the model passes the core artifact id from the
+  offloaded `read_doc` result, which is not a summarization history key, so the
+  store lookup misses. The core artifact read path (finding 4) is still the
+  missing piece; the new tool only retrieves compacted history.
+
+Everything else held: all configs still 0/3 on T2 (9 `steps_exceeded` rows on
+T2, plus the 3 summarization `tool_failed` rows), filesystem/deep still the
+only T4 winners (3/3, avg wall 54s / 106s), and T1 still needs no middleware
+(simple cheapest at 586 avg tokens).
 
 ## Caveats
 

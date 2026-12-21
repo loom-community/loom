@@ -52,7 +52,7 @@ def build(config, workspace):
 async def run_agent(agent, prompt):
     result = await agent.run(prompt)
     # auto-approve deferred tool requests (coding sandbox tools)
-    for _ in range(10):
+    for _ in range(30):
         token = getattr(result, 'pause_token', None)
         if not token:
             break
