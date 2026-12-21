@@ -1,7 +1,7 @@
 # LOOM middleware ablation results
 
 Run date: 2026-12-21  
-Script: [`middleware_ablation.py`](middleware_ablation.py). Raw rows: [`ablation-results.json`](ablation-results.json) (72 rows; now the post-fix rerun — first-round rows are in git history at `8fd4a18`, first-round tables below are retained).  
+Script: [`middleware_ablation.py`](middleware_ablation.py). Raw rows: [`ablation-results.json`](ablation-results.json) (24 rows; now the round-3 subset rerun — second-round 72 rows are in git history at `253a4c4`, first-round rows at `8fd4a18`, earlier tables below are retained).  
 Setup: real model via `OpenAICompatibleModel.from_env()`, same loop/tools/budget for every config
 (`Budget(steps=40, tokens=120_000, wall_s=240)`), 3 reps per cell, deterministic success checks.
 
@@ -142,6 +142,57 @@ Everything else held: all configs still 0/3 on T2 (9 `steps_exceeded` rows on
 T2, plus the 3 summarization `tool_failed` rows), filesystem/deep still the
 only T4 winners (3/3, avg wall 54s / 106s), and T1 still needs no middleware
 (simple cheapest at 586 avg tokens).
+
+## Round 3 subset rerun (2026-12-21 late, after `bca5ae2`)
+
+Change since the post-fix rerun: `bca5ae2` — the sandbox default cwd is now
+the allowed workspace and a relative `write_file` path resolves inside that
+workspace instead of the process cwd; `read_offloaded_history` on an unknown
+key returns a structured `unknown_offloaded_history_key` error listing the
+available keys instead of raising. Subset only: `summarization` and `coding`
+x 4 tasks x 3 reps (24 rows), same setup otherwise. The other four configs
+were not rerun in this round.
+
+**Verdict: `coding` T3 turned green (3/3); `summarization` T2 did not (0/3).**
+
+Three-round comparison of the two target cells:
+
+| Cell | Round 1 (`8fd4a18`) | Round 2 post-fix (`253a4c4`) | Round 3 subset (after `bca5ae2`) |
+|---|---|---|---|
+| `coding` T3_coding | 0/3, ended in `DeferredToolRequests`, tokens unrecorded, avg wall 61s | 0/3, `steps_exceeded` 3/3, avg 19,972 tokens, avg wall 106s | **3/3, avg 13,622 tokens, avg wall 67s** |
+| `summarization` T2_longdoc | 0/3, avg 3,905 tokens, avg wall 41s, answered with a bare greeting | 0/3, `tool_failed` 3/3 (core artifact UUID passed as history key), avg 9,369 tokens, avg wall 61s | **0/3, `steps_exceeded` 3/3, avg 15,068 tokens, avg wall 82s** |
+
+Reading of the two cells:
+
+- **coding T3 is fixed on the file check, not yet clean on termination.**
+  `calc.py` read back correct in all 3 reps, so the workspace-relative
+  sandbox paths were the missing piece. But only rep 0 ended cleanly
+  (`done`); rep 1 is `ok` with stop `tool_failed` (a `run_command` shell
+  string treated as an executable name) and rep 2 is `ok` with stop
+  `steps_exceeded`. The preset now does the coding task; it does not yet
+  reliably stop once the task is done.
+- **summarization T2 still has no working read path to the needle facts.**
+  The structured unknown-key error removed the `tool_failed` ending, but all
+  3 reps then burned the full 40-step budget (`steps_exceeded`) without
+  answering, and the round-1 token advantage is gone in this round
+  (15,068 avg tokens vs 3,905 in round 1). Listing available history keys
+  does not give the model the core artifact content behind the offloaded
+  `read_doc` result; finding 4's missing core artifact read path remains
+  the blocker, and T2 still cannot validate summarization.
+
+Everything else in the subset held: both configs still 3/3 on T1
+(summarization avg 637 tokens / 10s, coding avg 836 tokens / 10s),
+summarization still 0/3 on T3/T4, coding still 0/3 on T2 (avg 22,014
+tokens / 113s) and T4. Subset totals: summarization 3/12, coding 6/12
+(up from 3/12 in rounds 1-2, entirely from T3).
+
+Three-round conclusion: filesystem remains the only layer with a clean,
+decisive win (T4 0/3 → 3/3, rounds 1-2; not rerun in round 3); planning
+showed no measurable benefit in rounds 1-2; the coding preset is now proven
+on this one coding task after the sandbox-path fix, with loop termination
+as the remaining defect; summarization's long-document value is still
+unproven because T2 remains blocked on the core artifact read path, not on
+compaction itself.
 
 ## Caveats
 
