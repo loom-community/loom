@@ -4,12 +4,12 @@
   "token_cap": null,
   "token_cap_note": "lifted by user 2026-12-22; accounting only",
   "prior_pilot_tokens": 343745,
-  "formal_tokens": 33245560,
-  "cumulative_lane_tokens": 33589305,
-  "agent_tokens": 32603480,
-  "user_sim_tokens": 642080,
+  "formal_tokens": 33269730,
+  "cumulative_lane_tokens": 33613475,
+  "agent_tokens": 32626197,
+  "user_sim_tokens": 643533,
   "judge_tokens": 0,
-  "sessions_done": 343,
+  "sessions_done": 344,
   "sessions_total": 750,
   "nl_unjudged_sessions": 36,
   "by_cell": {
@@ -20,13 +20,13 @@
     "bfcl/multi_turn_long_context/simple": 23,
     "bfcl/multi_turn_long_context/summarization": 23,
     "tau2/airline/deep": 27,
-    "tau2/airline/planning": 27,
+    "tau2/airline/planning": 28,
     "tau2/airline/simple": 28,
     "tau2/retail/deep": 41,
     "tau2/retail/planning": 41,
     "tau2/retail/simple": 41
   },
-  "wall_s_total": 47404.1,
+  "wall_s_total": 47441.0,
   "stop_reason": null,
-  "updated_at": "2026-12-22T19:17:48.691051+00:00"
+  "updated_at": "2026-12-22T19:18:25.611691+00:00"
 }
