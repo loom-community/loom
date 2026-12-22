@@ -20,9 +20,9 @@ from loom.middleware import (
 from loom.sandbox import LocalSandbox
 
 
-def _build(model, tools=(), budget=None, policy=PolicyMode.DEFAULT, middleware=(), *, workspace=None, subagents=(), profile="deep", extensions=()):
+def _build(model, tools=(), budget=None, policy=PolicyMode.DEFAULT, middleware=(), *, workspace=None, subagents=(), profile="deep", extensions=(), context=None, journal=None):
     selected = policy if isinstance(policy, Policy) else Policy(policy)
-    journal = CoreJournal()
+    journal = journal or CoreJournal()
     ledger = UsageLedger(budget or Budget())
     defaults = [] if profile == "simple" else [PlanningMiddleware(journal=journal)]
     if profile == "deep":
@@ -31,15 +31,15 @@ def _build(model, tools=(), budget=None, policy=PolicyMode.DEFAULT, middleware=(
     selected_tools = list(tools) + extensions_to_tools(extensions)
     for item in stack.items:
         selected_tools.extend(getattr(item, "tools", ()))
-    return Agent(AgentLoop(model, ToolRegistry(selected_tools), policy=selected, ledger=ledger, middleware=stack, journal=journal))
+    return Agent(AgentLoop(model, ToolRegistry(selected_tools), policy=selected, ledger=ledger, middleware=stack, journal=journal, context=context))
 
-def simple_agent(*, model, tools=(), budget=None, policy=PolicyMode.DEFAULT, middleware=(), extensions=()):
-    return _build(model, tools, budget, policy, middleware, profile="simple", extensions=extensions)
+def simple_agent(*, model, tools=(), budget=None, policy=PolicyMode.DEFAULT, middleware=(), extensions=(), context=None, journal=None):
+    return _build(model, tools, budget, policy, middleware, profile="simple", extensions=extensions, context=context, journal=journal)
 
-def deep_agent(*, model, tools=(), budget=None, policy=PolicyMode.DEFAULT, workspace=None, subagents=(), middleware=(), extensions=()):
-    return _build(model, tools, budget, policy, middleware, workspace=workspace, subagents=subagents, extensions=extensions)
+def deep_agent(*, model, tools=(), budget=None, policy=PolicyMode.DEFAULT, workspace=None, subagents=(), middleware=(), extensions=(), context=None, journal=None):
+    return _build(model, tools, budget, policy, middleware, workspace=workspace, subagents=subagents, extensions=extensions, context=context, journal=journal)
 
-def research_agent(*, model, tools=(), sources=(), budget=None, policy=PolicyMode.DEFAULT, middleware=(), max_source_bytes=64_000, extensions=()):
+def research_agent(*, model, tools=(), sources=(), budget=None, policy=PolicyMode.DEFAULT, middleware=(), max_source_bytes=64_000, extensions=(), context=None, journal=None):
     source_list = list(sources)
     def list_sources() -> list[str]:
         return list(source_list)
@@ -56,9 +56,9 @@ def research_agent(*, model, tools=(), sources=(), budget=None, policy=PolicyMod
         Tool("list_sources", "List registered research sources.", list_sources, schema={"type": "object", "properties": {}, "required": []}),
         Tool("read_source", "Read a registered research source.", read_source, schema={"type": "object", "properties": {"source": {"type": "string"}}, "required": ["source"]}),
     ]
-    return _build(model, [*source_tools, *tools], budget, policy, middleware, extensions=extensions)
+    return _build(model, [*source_tools, *tools], budget, policy, middleware, extensions=extensions, context=context, journal=journal)
 
-def coding_agent(*, model, tools=(), sandbox=None, workspace=None, budget=None, policy=PolicyMode.DEFAULT, middleware=(), extensions=()):
+def coding_agent(*, model, tools=(), sandbox=None, workspace=None, budget=None, policy=PolicyMode.DEFAULT, middleware=(), extensions=(), context=None, journal=None):
     """Build an agent with approval-gated sandbox command and file tools."""
     if sandbox is None:
         sandbox = LocalSandbox([workspace] if workspace is not None else [])
@@ -92,7 +92,7 @@ def coding_agent(*, model, tools=(), sandbox=None, workspace=None, budget=None, 
                      schema={"type": "object", "properties": {
                          "path": {"type": "string"}, "content": {"type": "string"}},
                          "required": ["path", "content"]})
-    return _build(model, [command_tool, file_tool, *tools], budget, policy, middleware, profile="coding", extensions=extensions)
+    return _build(model, [command_tool, file_tool, *tools], budget, policy, middleware, profile="coding", extensions=extensions, context=context, journal=journal)
 
 from .paradigms import debate_agent, plan_execute_agent, react_agent, reflexion_agent
 

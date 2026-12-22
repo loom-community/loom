@@ -22,6 +22,10 @@ class EventStream:
         self._seq = 0
         self._events: list[Event] = []
         self.run_id = run_id
+        self._subscribers: list = []
+
+    def subscribe(self, callback) -> None:
+        self._subscribers.append(callback)
 
     def emit(self, level: EventLevel, kind: str, **data: Any) -> Event:
         self._seq += 1
@@ -29,6 +33,8 @@ class EventStream:
             data.setdefault("run_id", self.run_id)
         event = Event(level=level, kind=kind, data=data, seq=self._seq)
         self._events.append(event)
+        for callback in self._subscribers:
+            callback(event)
         return event
 
     @property

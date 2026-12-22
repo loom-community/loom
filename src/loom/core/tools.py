@@ -17,6 +17,7 @@ class Tool:
     max_calls: int | None = None
     concurrency: str = "parallel"
     schema: dict[str, Any] | None = None
+    wants_context: bool = False
 
     def __post_init__(self):
         if self.concurrency not in {"parallel", "serial", "exclusive"}:
@@ -60,13 +61,16 @@ def tool(*, side_effect: str = "read", name: str | None = None, requires_approva
         hints = get_type_hints(fn)
         properties: dict[str, Any] = {}
         required = []
+        wants_context = "context" in inspect.signature(fn).parameters
         for param in inspect.signature(fn).parameters.values():
+            if param.name == "context":
+                continue
             annotation = hints.get(param.name, Any)
             properties[param.name] = {"type": _json_type(annotation)}
             if param.default is inspect.Parameter.empty:
                 required.append(param.name)
         schema = {"type": "object", "properties": properties, "required": required}
-        return Tool(name=name or fn.__name__, description=inspect.getdoc(fn) or "", function=fn, side_effect=side_effect, requires_approval=requires_approval, idempotent=idempotent, timeout_s=timeout_s, max_calls=max_calls, concurrency=concurrency, schema=schema)
+        return Tool(name=name or fn.__name__, description=inspect.getdoc(fn) or "", function=fn, side_effect=side_effect, requires_approval=requires_approval, idempotent=idempotent, timeout_s=timeout_s, max_calls=max_calls, concurrency=concurrency, schema=schema, wants_context=wants_context)
     return decorate
 
 def _json_type(annotation: Any) -> str:

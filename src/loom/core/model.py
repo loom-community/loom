@@ -16,6 +16,7 @@ class ModelEvent:
     text: str = ""
     tool_name: str | None = None
     tool_args: dict[str, Any] = field(default_factory=dict)
+    call_id: str | None = None
     input_tokens: int = 0
     output_tokens: int = 0
     cost: float = 0.0

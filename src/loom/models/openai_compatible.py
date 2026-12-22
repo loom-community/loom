@@ -14,14 +14,14 @@ class OpenAICompatibleModel:
 
     def __init__(self, *, base_url: str, api_key: str | None, model: str,
                  transport: Any | None = None, user_agent: str = "LOOM/0.0.1",
-                 client: Any | None = None):
+                 client: Any | None = None, stream: bool = True):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
         self.user_agent = user_agent
         self.transport = transport
         self.client = client
-        self._emitted_calls: list[dict[str, Any]] = []
+        self.stream = stream
 
     @classmethod
     def from_env(cls) -> "OpenAICompatibleModel":
@@ -34,26 +34,11 @@ class OpenAICompatibleModel:
 
     def _messages(self, request: ModelRequest) -> list[dict[str, Any]]:
         messages: list[dict[str, Any]] = []
-        tool_index = 0
         for message in request.messages:
-            if message.get("role") != "tool" or message.get("tool_call_id"):
-                messages.append(message)
-                continue
-            if tool_index < len(self._emitted_calls):
-                call = self._emitted_calls[tool_index]
-                if not messages or messages[-1].get("role") not in ("assistant", "tool") \
-                        or (messages[-1].get("role") == "assistant" and not messages[-1].get("tool_calls")):
-                    messages.append({"role": "assistant", "content": None, "tool_calls": [call]})
-                elif messages[-1].get("role") == "tool":
-                    for previous in reversed(messages):
-                        if previous.get("role") == "assistant" and previous.get("tool_calls"):
-                            previous["tool_calls"].append(call)
-                            break
-                messages.append({"role": "tool", "tool_call_id": call["id"],
-                                 "name": call["function"]["name"], "content": str(message.get("content", ""))})
-            else:
+            if message.get("role") == "tool" and not message.get("tool_call_id"):
                 messages.append({"role": "user", "content": "[tool result] " + str(message.get("content", ""))})
-            tool_index += 1
+            else:
+                messages.append(message)
         return messages
 
     async def complete(self, request: ModelRequest) -> AsyncIterator[ModelEvent]:
@@ -68,6 +53,37 @@ class OpenAICompatibleModel:
             response = self.transport(self.base_url + "/chat/completions", kwargs, self.api_key)
             if inspect.isawaitable(response):
                 response = await response
+        elif getattr(self, "stream", True):
+            client = self.client or AsyncOpenAI(api_key=self.api_key, base_url=self.base_url,
+                                                default_headers={"User-Agent": self.user_agent})
+            calls: dict[int, dict[str, Any]] = {}
+            usage_data = {"input_tokens": 0, "output_tokens": 0, "cost": 0.0}
+            stream = await client.chat.completions.create(stream=True, **kwargs)
+            async for chunk in stream:
+                data = chunk.model_dump() if hasattr(chunk, "model_dump") else chunk
+                usage = data.get("usage") or {}
+                if usage:
+                    usage_data = {"input_tokens": usage.get("prompt_tokens", 0),
+                                  "output_tokens": usage.get("completion_tokens", 0),
+                                  "cost": usage.get("cost", 0.0)}
+                delta = ((data.get("choices") or [{}])[0].get("delta") or {})
+                if delta.get("content"):
+                    yield ModelEvent(kind="text", text=delta["content"])
+                for raw in delta.get("tool_calls") or []:
+                    slot = calls.setdefault(raw.get("index", 0), {"id": None, "name": "", "arguments": ""})
+                    if raw.get("id"): slot["id"] = raw["id"]
+                    fn = raw.get("function") or {}
+                    slot["name"] += fn.get("name") or ""
+                    slot["arguments"] += fn.get("arguments") or ""
+            first = True
+            for slot in calls.values():
+                yield ModelEvent(kind="tool_call", tool_name=slot["name"],
+                                 tool_args=json.loads(slot["arguments"] or "{}"),
+                                 call_id=slot["id"], **(usage_data if first else {}))
+                first = False
+            if first and any(usage_data.values()):
+                yield ModelEvent(kind="usage", **usage_data)
+            return
         else:
             client = self.client or AsyncOpenAI(api_key=self.api_key, base_url=self.base_url,
                                                 default_headers={"User-Agent": self.user_agent})
@@ -85,10 +101,8 @@ class OpenAICompatibleModel:
             arguments = function.get("arguments", {})
             if isinstance(arguments, str):
                 arguments = json.loads(arguments)
-            stored = {"id": call.get("id") or f"call_{len(self._emitted_calls)}", "type": "function",
-                      "function": {"name": function.get("name"), "arguments": json.dumps(arguments)}}
-            self._emitted_calls.append(stored)
             yield ModelEvent(kind="tool_call", tool_name=function.get("name"), tool_args=arguments,
+                             call_id=call.get("id"),
                              **(usage_data if first else {}))
             first = False
         text = message.get("content") or ""

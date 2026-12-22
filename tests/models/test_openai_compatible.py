@@ -59,8 +59,12 @@ def test_sdk_client_handles_text_tool_calls_and_usage():
     class Completions:
         async def create(self, **kwargs):
             assert kwargs["tools"][0]["function"].keys() == {"name", "description", "parameters"}
-            return {"choices": [{"message": {"content": "done"}}],
-                    "usage": {"prompt_tokens": 4, "completion_tokens": 2}}
+            assert kwargs.get("stream") is True
+            async def chunks():
+                yield {"choices": [{"delta": {"content": "do"}}]}
+                yield {"choices": [{"delta": {"content": "ne"}}],
+                       "usage": {"prompt_tokens": 4, "completion_tokens": 2}}
+            return chunks()
 
     class Client:
         chat = type("Chat", (), {"completions": Completions()})()
@@ -76,8 +80,9 @@ def test_sdk_client_handles_text_tool_calls_and_usage():
         [{"name": "lookup", "description": "Look up", "parameters": {"type": "object"}}],
     )
     events = asyncio.run(_collect(model.complete(request)))
-    assert events[0].kind == "text" and events[0].text == "done"
-    assert events[0].input_tokens == 4 and events[0].output_tokens == 2
+    assert [e.text for e in events if e.kind == "text"] == ["do", "ne"]
+    usage = next(e for e in events if e.kind == "usage")
+    assert usage.input_tokens == 4 and usage.output_tokens == 2
 
 
 async def _collect(iterator):

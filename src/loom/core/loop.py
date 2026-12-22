@@ -22,10 +22,13 @@ class CoreJournal:
     """Append-only journal for intents, outcomes, branches, and approvals."""
     events: list[dict[str, Any]] = field(default_factory=list)
     secret: bytes = field(default_factory=lambda: secrets.token_bytes(32), repr=False)
+    sink: Any = field(default=None, repr=False)  # callable(event) -> persist (e.g. Postgres)
 
     def append(self, kind: str, **data):
         event = {"seq": len(self.events), "kind": kind, **data}
         self.events.append(event)
+        if self.sink is not None:
+            self.sink(event)
         return event
 
     def fork(self, *, at: int | None = None) -> "CoreJournal":
@@ -125,6 +128,7 @@ class DeferredToolRequest:
     name: str
     validated_args: dict[str, Any]
     action: Action
+    call_id: str = field(default_factory=lambda: __import__("uuid").uuid4().hex)
 
 @dataclass(frozen=True)
 class DeferredToolRequests:
@@ -291,7 +295,13 @@ class AgentLoop:
                 for item in pending:
                     self.policy.approve(item.action)
                 outputs = await self._execute(pending)
-                self.messages.extend({"role": "tool", "content": str(x)} for x in outputs)
+                self.messages.append({"role": "assistant", "content": None, "tool_calls": [
+                    {"id": item.call_id, "type": "function",
+                     "function": {"name": item.name, "arguments": __import__("json").dumps(item.validated_args)}}
+                    for item in pending]})
+                self.messages.extend({"role": "tool", "tool_call_id": item.call_id,
+                                      "name": item.name, "content": str(x)}
+                                     for item, x in zip(pending, outputs))
             result = await self._run_with_budget()
         except BudgetExceeded as exc:
             result = self._stopped(exc.stop_reason)
@@ -335,7 +345,14 @@ class AgentLoop:
             request = ModelRequest(self.messages, schemas)
             await self.middleware.before_model(self.context, request)
             async def complete(req):
-                return [event async for event in self.model.complete(req)]
+                events = []
+                async for event in self.model.complete(req):
+                    events.append(event)
+                    if event.kind == "text" and event.text:
+                        self.context.emit("message", "text", text=event.text)
+                    elif event.kind == "tool_call":
+                        self.context.emit("tool", "args", name=event.tool_name, args=event.tool_args)
+                return events
             events = await self.middleware.model_call(self.context, request, complete)
             for event in events:
                 if event.input_tokens or event.output_tokens or event.cost:
@@ -360,7 +377,7 @@ class AgentLoop:
                     if policy_decision == "deny":
                         raise PolicyDenied(f"tool denied: {tool.name}")
                     decision = "require_approval" if tool.requires_approval and not self.policy.is_approved(action) else policy_decision
-                    item = DeferredToolRequest(tool.name, args, action)
+                    item = DeferredToolRequest(tool.name, args, action, call_id=event.call_id or __import__("uuid").uuid4().hex)
                     (pending if decision == "require_approval" else immediate).append(item)
                 if pending:
                     token = self._issue_pause_token()
@@ -373,7 +390,13 @@ class AgentLoop:
                 if recovery is not None:
                     return recovery
                 outputs = await self._execute(immediate)
-                self.messages.extend({"role": "tool", "content": str(x)} for x in outputs)
+                self.messages.append({"role": "assistant", "content": None, "tool_calls": [
+                    {"id": item.call_id, "type": "function",
+                     "function": {"name": item.name, "arguments": __import__("json").dumps(item.validated_args)}}
+                    for item in immediate]})
+                self.messages.extend({"role": "tool", "tool_call_id": item.call_id,
+                                      "name": item.name, "content": str(x)}
+                                     for item, x in zip(immediate, outputs))
                 continue
             text = "".join(e.text for e in events if e.kind == "text")
             while not self._follow_up.empty():
@@ -503,7 +526,10 @@ class AgentLoop:
             try:
                 tool = self.registry.get(item.name)
                 timeout = tool.timeout_s if tool.timeout_s is not None else self.ledger.budget.per_tool_wall_s
-                call = tool.call(**item.validated_args)
+                kwargs = dict(item.validated_args)
+                if getattr(tool, "wants_context", False):
+                    kwargs["context"] = self.context
+                call = tool.call(**kwargs)
                 if timeout is not None:
                     try:
                         result = await asyncio.wait_for(call, timeout=timeout)

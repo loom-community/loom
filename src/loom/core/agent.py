@@ -12,6 +12,18 @@ from .tools import Tool
 class Agent:
     def __init__(self, loop: AgentLoop): self.loop = loop
     async def run(self, prompt: str): return await self.loop.run(prompt)
+    async def run_stream(self, prompt: str):
+        """Yield run events live (text chunks, tool args/completed); last item is the result."""
+        import asyncio
+        queue: asyncio.Queue = asyncio.Queue()
+        self.loop.context.events.subscribe(queue.put_nowait)
+        task = asyncio.create_task(self.loop.run(prompt))
+        while not task.done() or not queue.empty():
+            try:
+                yield await asyncio.wait_for(queue.get(), timeout=0.05)
+            except TimeoutError:
+                continue
+        yield task.result()
     async def resume(self, pause_token: str, *, approve: bool, reason: str = ""): return await self.loop.resume(pause_token, approve=approve, reason=reason)
     async def live_rerun(self): return await self.loop.live_rerun()
     def run_sync(self, prompt: str):
@@ -114,5 +126,7 @@ def min_non_none(left, right):
     return min(left, right)
 
 def simple_agent(*, model: Model, tools: list[Tool] = (), budget: Budget | None = None, policy: Policy | PolicyMode = PolicyMode.DEFAULT, output_validator=None, journal: CoreJournal | None = None, prepare=None) -> Agent:
+    import warnings
+    warnings.warn("loom.simple_agent is the core factory without middleware/extensions; " "use loom.harness.simple_agent for presets", DeprecationWarning, stacklevel=2)
     selected = policy if isinstance(policy, Policy) else Policy(policy)
     return Agent(AgentLoop(model, ToolRegistry(list(tools)), policy=selected, ledger=UsageLedger(budget or Budget()), output_validator=output_validator, journal=journal, prepare=prepare))
