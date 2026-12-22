@@ -1,2 +1,3 @@
 {"config": "coding_minus_planning", "instance_id": "pydata__xarray-6744", "err": "InternalServerError: Error code: 530", "tokens_in_partial": 0, "tokens_out_partial": 0, "ts": "2026-12-22T16:21:30+0800"}
 {"config": "coding", "instance_id": "sympy__sympy-13615", "err": "APIConnectionError: Connection error.", "tokens_in_partial": 57069, "tokens_out_partial": 1220, "ts": "2026-12-22T17:01:25+0800"}
+{"config": "coding_plus_filesystem", "instance_id": "sympy__sympy-13615", "err": "InternalServerError: Error code: 524", "tokens_in_partial": 285076, "tokens_out_partial": 7187, "ts": "2026-12-22T17:21:35+0800"}
