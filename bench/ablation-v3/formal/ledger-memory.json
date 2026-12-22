@@ -3,18 +3,37 @@
   "run_ids": [
     "formal-20261222"
   ],
-  "rows": 9,
-  "total_tokens": 354860,
+  "rows": 297,
+  "total_tokens": 857595,
   "token_cap_lane": null,
   "cap_pct": 0.0,
-  "agent_tokens": 30401,
-  "judge_tokens": 1612,
+  "agent_tokens": 482689,
+  "judge_tokens": 52059,
   "summarizer_tokens": 322847,
   "failure_classes": {
     "F": 1,
-    "M": 1
+    "M": 237
   },
   "by_benchmark_config": {
+    "locomo/no-memory": {
+      "n": 200,
+      "ok": 23,
+      "ok_rate": 0.115,
+      "tokens_total": 68393,
+      "tokens_per_q_mean": 342.0,
+      "agent_tokens_in_mean": 92.3,
+      "summarizer_tokens_mean": 0,
+      "judge_tokens_mean": 157.4,
+      "wall_mean_s": 6.94,
+      "wall_p95_s": 27.07,
+      "compaction_rate": 0.0,
+      "recall_mean": null,
+      "f1_mean": 0.1187,
+      "failure_classes": {
+        "M": 177
+      },
+      "err_rows": 0
+    },
     "longmemeval/deep": {
       "n": 3,
       "ok": 2,
@@ -31,6 +50,44 @@
       "f1_mean": 0.1141,
       "failure_classes": {
         "M": 1
+      },
+      "err_rows": 0
+    },
+    "longmemeval/no-memory": {
+      "n": 60,
+      "ok": 7,
+      "ok_rate": 0.1167,
+      "tokens_total": 26021,
+      "tokens_per_q_mean": 433.7,
+      "agent_tokens_in_mean": 113.2,
+      "summarizer_tokens_mean": 0,
+      "judge_tokens_mean": 211.4,
+      "wall_mean_s": 6.13,
+      "wall_p95_s": 14.96,
+      "compaction_rate": 0.0,
+      "recall_mean": null,
+      "f1_mean": 0.086,
+      "failure_classes": {
+        "M": 53
+      },
+      "err_rows": 0
+    },
+    "longmemeval/raw-retrieval": {
+      "n": 28,
+      "ok": 22,
+      "ok_rate": 0.7857,
+      "tokens_total": 408321,
+      "tokens_per_q_mean": 14582.9,
+      "agent_tokens_in_mean": 14273.7,
+      "summarizer_tokens_mean": 0,
+      "judge_tokens_mean": 224.6,
+      "wall_mean_s": 9.61,
+      "wall_p95_s": 24.33,
+      "compaction_rate": 0.0,
+      "recall_mean": 0.9643,
+      "f1_mean": 0.4129,
+      "failure_classes": {
+        "M": 6
       },
       "err_rows": 0
     },
