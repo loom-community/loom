@@ -30,7 +30,8 @@ def test_summarization_protects_first_user_instruction():
             [{"role": "user", "content": "TASK: find vault code"}]
             + [{"role": "tool", "content": "x" * 500} for _ in range(10)]
             + [{"role": "user", "content": "continue"}])
-    class Ctx: values = {}
+    class Ctx:
+        def __init__(self): self.values = {}
     async def call(req):
         seen["messages"] = list(req.messages); return "ok"
     mw = SummarizationMiddleware(max_messages=4, max_chars=1000, tail_messages=1)

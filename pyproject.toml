@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "loom-runtime"
-version = "0.0.8"
+version = "0.0.9"
 description = "LOOM — minimal extensible agent runtime. Weave agents into workflows: tiny core, orchestration, harness presets, MCP/Skills, visual studio. Replayable, gated, budgeted."
 readme = "README.md"
 requires-python = ">=3.11"

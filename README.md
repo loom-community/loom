@@ -146,7 +146,7 @@ External extensions are treated as untrusted and approval-gated. MCP description
 
 The bilingual documentation is published at [LOOM documentation](https://loom-community.github.io/docs/). Start with the [English quickstart](https://loom-community.github.io/docs/quickstart/) or [中文快速开始](https://loom-community.github.io/docs/zh/quickstart/).
 
-Current release: `loom-runtime` 0.0.8. Benchmark reports are [external harness results](bench/EXTERNAL-RESULTS.md) and [adversarial governance results](bench/ADVERSARIAL-RESULTS.md).
+Current release: `loom-runtime` 0.0.9. Benchmark reports are [external harness results](bench/EXTERNAL-RESULTS.md) and [adversarial governance results](bench/ADVERSARIAL-RESULTS.md).
 
 ## Ecosystem
 

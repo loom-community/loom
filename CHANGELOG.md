@@ -2,6 +2,14 @@
 
 All notable changes to LOOM are documented here.
 
+## 0.0.9 — 2026-12-22
+- Middleware ablation fixes (bench/ABLATION-RESULTS.md): approved exact tool
+  payloads are no longer re-deferred for approval; summarization protects the
+  first user instruction and exposes read_offloaded_history; the loop ships a
+  builtin read_artifact paging tool for offloaded tool results; sandbox
+  run_command defaults cwd to the workspace and write_file resolves relative
+  paths against it.
+
 ## 0.0.8 — 2026-12-18
 - Enforce Tool.max_calls in the core loop: the effective per-tool cap is the
   tighter of Budget.per_tool and the tool contract max_calls, stopping with
