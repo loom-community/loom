@@ -3,16 +3,16 @@
   "run_ids": [
     "formal-20261222"
   ],
-  "rows": 1605,
-  "total_tokens": 28741731,
+  "rows": 1642,
+  "total_tokens": 30967983,
   "token_cap_lane": null,
   "cap_pct": 0.0,
-  "agent_tokens": 25567714,
-  "judge_tokens": 295130,
-  "summarizer_tokens": 2878887,
+  "agent_tokens": 26480778,
+  "judge_tokens": 302118,
+  "summarizer_tokens": 4185087,
   "failure_classes": {
-    "F": 321,
-    "M": 679
+    "F": 328,
+    "M": 696
   },
   "by_benchmark_config": {
     "locomo/deep": {
@@ -131,6 +131,25 @@
       },
       "err_rows": 142
     },
+    "locomo/summarization-llm": {
+      "n": 22,
+      "ok": 8,
+      "ok_rate": 0.3636,
+      "tokens_total": 586636,
+      "tokens_per_q_mean": 26665.3,
+      "agent_tokens_in_mean": 5511.2,
+      "summarizer_tokens_mean": 20874.7,
+      "judge_tokens_mean": 176.6,
+      "wall_mean_s": 64.8,
+      "wall_p95_s": 94.18,
+      "compaction_rate": 1.0,
+      "recall_mean": null,
+      "f1_mean": 0.2821,
+      "failure_classes": {
+        "M": 14
+      },
+      "err_rows": 0
+    },
     "longmemeval/deep": {
       "n": 60,
       "ok": 5,
@@ -248,22 +267,22 @@
       "err_rows": 26
     },
     "longmemeval/summarization-llm": {
-      "n": 45,
-      "ok": 27,
-      "ok_rate": 0.6,
-      "tokens_total": 4980615,
-      "tokens_per_q_mean": 110680.3,
-      "agent_tokens_in_mean": 46366.1,
-      "summarizer_tokens_mean": 63975.3,
-      "judge_tokens_mean": 223.7,
-      "wall_mean_s": 117.06,
-      "wall_p95_s": 147.34,
-      "compaction_rate": 0.6,
+      "n": 60,
+      "ok": 38,
+      "ok_rate": 0.6333,
+      "tokens_total": 6620231,
+      "tokens_per_q_mean": 110337.2,
+      "agent_tokens_in_mean": 47911.7,
+      "summarizer_tokens_mean": 62097.4,
+      "judge_tokens_mean": 219.5,
+      "wall_mean_s": 116.2,
+      "wall_p95_s": 140.61,
+      "compaction_rate": 0.5833,
       "recall_mean": null,
-      "f1_mean": 0.4023,
+      "f1_mean": 0.3996,
       "failure_classes": {
-        "M": 10,
-        "F": 19
+        "M": 13,
+        "F": 26
       },
       "err_rows": 1
     }
