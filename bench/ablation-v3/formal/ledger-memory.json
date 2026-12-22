@@ -3,16 +3,16 @@
   "run_ids": [
     "formal-20261222"
   ],
-  "rows": 1642,
-  "total_tokens": 30967983,
+  "rows": 1690,
+  "total_tokens": 32267675,
   "token_cap_lane": null,
   "cap_pct": 0.0,
-  "agent_tokens": 26480778,
-  "judge_tokens": 302118,
-  "summarizer_tokens": 4185087,
+  "agent_tokens": 26732604,
+  "judge_tokens": 310356,
+  "summarizer_tokens": 5224715,
   "failure_classes": {
-    "F": 328,
-    "M": 696
+    "F": 331,
+    "M": 718
   },
   "by_benchmark_config": {
     "locomo/deep": {
@@ -132,23 +132,24 @@
       "err_rows": 142
     },
     "locomo/summarization-llm": {
-      "n": 22,
-      "ok": 8,
-      "ok_rate": 0.3636,
-      "tokens_total": 586636,
-      "tokens_per_q_mean": 26665.3,
-      "agent_tokens_in_mean": 5511.2,
-      "summarizer_tokens_mean": 20874.7,
-      "judge_tokens_mean": 176.6,
-      "wall_mean_s": 64.8,
-      "wall_p95_s": 94.18,
+      "n": 70,
+      "ok": 31,
+      "ok_rate": 0.4429,
+      "tokens_total": 1886328,
+      "tokens_per_q_mean": 26947.5,
+      "agent_tokens_in_mean": 5263.7,
+      "summarizer_tokens_mean": 21412.5,
+      "judge_tokens_mean": 173.2,
+      "wall_mean_s": 64.76,
+      "wall_p95_s": 92.43,
       "compaction_rate": 1.0,
       "recall_mean": null,
-      "f1_mean": 0.2821,
+      "f1_mean": 0.3292,
       "failure_classes": {
-        "M": 14
+        "M": 36,
+        "F": 3
       },
-      "err_rows": 0
+      "err_rows": 3
     },
     "longmemeval/deep": {
       "n": 60,
