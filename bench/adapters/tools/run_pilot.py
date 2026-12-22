@@ -117,36 +117,96 @@ def main() -> int:
                         steps=usage.get("steps", 0), err=err)
 
     if args.benchmark in ("tau2", "both"):
-        # tau2 integration points vary by version (registry.register_agent,
-        # TextRunConfig/RunConfig, run_tasks). Fail loudly with the exact
-        # missing piece instead of guessing silently; verify against the
-        # pinned v1.0.1 API on first approved run, then fill reward/usage
-        # extraction from SimulationRun results.
+        # Verified against pinned tau2 v1.0.1 (fc0055dc): registry
+        # .register_agent_factory(factory, name), TextRunConfig,
+        # runner.get_tasks / runner.run_tasks(config, tasks) -> Results
+        # with .simulations (reward_info.reward, duration, messages).
+        # One task per run_tasks call so the token cap is checked before
+        # every session. max_retries=0 (stock 3) to protect the pilot cap;
+        # recorded as a pilot deviation. Agent tokens come from the LOOM
+        # session ledger via session_sink; user-sim tokens from UserMessage
+        # usage; judge_tokens stays null (NL judge usage is not surfaced;
+        # pilot tasks 5/11/12 have empty nl_assertions, so no judge call).
         import tau2_adapter
+        from tau2.data_model.simulation import TextRunConfig
         from tau2.registry import registry
-        from tau2.run import run_tasks
-        try:
-            from tau2.data_model.simulation import TextRunConfig as RunConfig
-        except ImportError:
-            from tau2.data_model.simulation import RunConfig
+        from tau2.runner import get_tasks
+        from tau2.runner.batch import run_tasks as tau2_run_tasks
         prereg = json.loads((PREREG / "tau2.json").read_text())
         task_ids = prereg["tasks"]["retail"][:3]
+        tasks = {t.id: t for t in get_tasks(
+            "retail", task_split_name="base", task_ids=task_ids)}
+        base_url = os.environ["LOOM_MODEL_BASE_URL"]
+        api_key = os.environ["LOOM_MODEL_API_KEY"]
         for config in ("simple", "planning"):
-            if not cap_ok():
-                print(f"token cap: skipping tau2 {config}")
-                continue
-            name = f"loom_{config}"
-            registry.register_agent(name, tau2_adapter.create_agent_factory(config))
-            cfg = RunConfig(domain="retail", task_ids=task_ids, agent=name,
-                            llm_agent="gpt-5.6-sol", llm_user="gpt-5.6-sol",
-                            num_trials=1, max_concurrency=1,
-                            save_to=f"{run_id}-{config}")
-            start = time.monotonic()
-            results = run_tasks(cfg)
-            print(f"tau2 {config}: raw results type={type(results).__name__} "
-                  f"wall={time.monotonic() - start:.1f}s; "
-                  "extract per-task reward/usage into JSONL here after "
-                  "verifying pinned-version result schema")
+            sessions: list = []
+            name = f"loom_{config}_{run_id}"
+            registry.register_agent_factory(
+                tau2_adapter.create_agent_factory(
+                    config, session_sink=sessions), name)
+            for task_id in task_ids:
+                if not cap_ok():
+                    print(f"token cap: skipping tau2 {config} {task_id}")
+                    continue
+                cfg = TextRunConfig(
+                    domain="retail", task_ids=[task_id], agent=name,
+                    llm_agent="gpt-5.6-sol",
+                    llm_user="openai/gpt-5.6-sol",
+                    # LiteLLM rejects temperature=0 for gpt-5 models;
+                    # user-sim temperature=1 is a recorded deviation
+                    # from stock tau2 default 0.0.
+                    llm_args_user={"temperature": 1.0,
+                                   "api_base": base_url,
+                                   "api_key": api_key},
+                    num_trials=1, max_concurrency=1, seed=20261222,
+                    max_retries=0, hallucination_retries=0,
+                    timeout=1200.0, log_level="WARNING")
+                before = len(sessions)
+                start = time.monotonic()
+                err, reward, sim = None, 0.0, None
+                try:
+                    results = tau2_run_tasks(
+                        cfg, [tasks[task_id]], console_display=False)
+                    sim = results.simulations[0]
+                    if sim.reward_info is None:
+                        err = f"no reward_info; termination={sim.termination_reason}"
+                    else:
+                        reward = float(sim.reward_info.reward)
+                except Exception as exc:
+                    err = f"{type(exc).__name__}: {exc}"
+                session = sessions[-1] if len(sessions) > before else None
+                user_sim_tokens = None
+                termination = None
+                reward_breakdown = None
+                if sim is not None:
+                    termination = str(sim.termination_reason)
+                    if sim.reward_info is not None and sim.reward_info.reward_breakdown:
+                        reward_breakdown = {
+                            str(k): v for k, v in
+                            sim.reward_info.reward_breakdown.items()}
+                    total = 0
+                    seen = False
+                    for m in (sim.messages or []):
+                        usage = getattr(m, "usage", None)
+                        if usage and getattr(m, "role", None) == "user":
+                            seen = True
+                            total += (usage.get("prompt_tokens", 0)
+                                      + usage.get("completion_tokens", 0))
+                    user_sim_tokens = total if seen else None
+                writer.write(
+                    run_id=run_id, benchmark="tau2", domain="retail",
+                    config=config, task_id=task_id, trial=0,
+                    ok=err is None and reward == 1.0, reward=reward,
+                    tokens_in=session.tokens_in if session else 0,
+                    tokens_out=session.tokens_out if session else 0,
+                    wall_s=round(time.monotonic() - start, 3),
+                    steps=session.ledger_steps if session else 0, err=err,
+                    user_sim_tokens=user_sim_tokens, judge_tokens=None,
+                    termination_reason=termination,
+                    reward_breakdown=reward_breakdown)
+                print(f"tau2 {config} task={task_id} reward={reward} "
+                      f"err={err} spent={spent_tokens(Path(args.out))}",
+                      flush=True)
     print(f"done run_id={run_id} spent_tokens={spent_tokens(Path(args.out))}")
     return 0
 

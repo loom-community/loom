@@ -92,7 +92,7 @@ def _loom_tools_from_tau2(tau2_tools: list) -> list:
 
 
 def make_agent_class(config: str, *, model=None, repo_root=None,
-                     per_step_timeout_s: float = 600.0):
+                     per_step_timeout_s: float = 600.0, session_sink=None):
     """Return a tau2 HalfDuplexAgent subclass bound to one LOOM config."""
     from pydantic import BaseModel
     from tau2.agent.base_agent import HalfDuplexAgent
@@ -115,6 +115,8 @@ def make_agent_class(config: str, *, model=None, repo_root=None,
                 config, _loom_tools_from_tau2(self._tools),
                 system_prompt=self._policy, model=model, repo_root=repo_root,
                 defer_all_tools=True)
+            if session_sink is not None:
+                session_sink.append(self.session)
             return LoomTau2State(session=self.session)
 
         def generate_next_message(self, message, state):
@@ -123,12 +125,16 @@ def make_agent_class(config: str, *, model=None, repo_root=None,
             # message: UserMessage | ToolMessage | MultiToolMessage
             tool_messages = getattr(message, "tool_messages", None)
             if tool_messages is not None:
-                results = [(m.tool_call_id, str(m.content)) for m in tool_messages]
+                results = [(getattr(m, 'tool_call_id', None) or m.id, str(m.content))
+                           for m in tool_messages]
                 kind, payload = asyncio.run(asyncio.wait_for(
                     session.next_step(tool_results=results),
                     timeout=per_step_timeout_s))
-            elif getattr(message, "tool_call_id", None):
-                results = [(message.tool_call_id, str(message.content))]
+            elif getattr(message, "tool_call_id", None) or (
+                    type(message).__name__ == "ToolMessage"
+                    and getattr(message, "id", None)):
+                cid = getattr(message, "tool_call_id", None) or message.id
+                results = [(cid, str(message.content))]
                 kind, payload = asyncio.run(asyncio.wait_for(
                     session.next_step(tool_results=results),
                     timeout=per_step_timeout_s))
