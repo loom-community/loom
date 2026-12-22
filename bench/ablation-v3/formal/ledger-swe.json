@@ -7,11 +7,11 @@
     "coding_minus_planning",
     "coding_plus_filesystem"
   ],
-  "rows_total": 48,
+  "rows_total": 55,
   "rows_expected": 90,
-  "tokens_in": 3800757,
-  "tokens_out": 136080,
-  "tokens_total": 3936837,
+  "tokens_in": 4553881,
+  "tokens_out": 159192,
+  "tokens_total": 4713073,
   "token_cap": null,
   "token_cap_note": "cancelled by user 2026-12-22; accounting kept",
   "usd_spent_grading": 0.0,
@@ -20,29 +20,29 @@
   "usd_cap": 300,
   "per_config": {
     "coding": {
-      "rows": 16,
-      "patch_nonempty": 15,
-      "apply_ok": 15,
-      "tokens_in": 1232548,
-      "tokens_out": 42856,
-      "wall_s": 1798.4
+      "rows": 19,
+      "patch_nonempty": 18,
+      "apply_ok": 18,
+      "tokens_in": 1618038,
+      "tokens_out": 52505,
+      "wall_s": 2370.9
     },
     "coding_minus_planning": {
-      "rows": 16,
-      "patch_nonempty": 16,
-      "apply_ok": 16,
-      "tokens_in": 992605,
-      "tokens_out": 43073,
-      "wall_s": 1638.9
+      "rows": 18,
+      "patch_nonempty": 18,
+      "apply_ok": 18,
+      "tokens_in": 1117745,
+      "tokens_out": 49145,
+      "wall_s": 1850.1
     },
     "coding_plus_filesystem": {
-      "rows": 16,
-      "patch_nonempty": 15,
-      "apply_ok": 15,
-      "tokens_in": 1575604,
-      "tokens_out": 50151,
-      "wall_s": 2578.2
+      "rows": 18,
+      "patch_nonempty": 17,
+      "apply_ok": 17,
+      "tokens_in": 1818098,
+      "tokens_out": 57542,
+      "wall_s": 2978.2
     }
   },
-  "updated_at": "2026-12-22T15:50:14+0800"
+  "updated_at": "2026-12-22T16:20:46+0800"
 }

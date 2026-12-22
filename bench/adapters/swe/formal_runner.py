@@ -434,6 +434,15 @@ async def run_one(model, task: dict, config: str, repo: Path,
         low = msg.lower()
         if "429" in low or "rate limit" in low or "rate_limit" in low:
             raise
+        if any(k in low for k in ("internalservererror", "error code: 5",
+                                  "overloaded", "connection error",
+                                  "apiconnectionerror")):
+            # Provider outage (observed 2026-12-22 16:12, 502/530):
+            # hard stop, row NOT written as a formal row; partial usage
+            # is archived separately for accounting.
+            exc.partial_usage = (agent.loop.ledger.usage.input_tokens,
+                                 agent.loop.ledger.usage.output_tokens)
+            raise
         sr = getattr(exc, "stop_reason", None) or getattr(exc, "reason", None)
         if sr is not None and getattr(sr, "code", None):
             stop = sr.code
@@ -579,8 +588,21 @@ async def amain() -> int:
                 row = await run_one(model, task, config, repo, formal)
             except Exception as exc:
                 low = str(exc).lower()
-                if "429" in low or "rate" in low:
-                    print(f"RATE LIMIT HARD STOP: {exc}", flush=True)
+                if "429" in low or "rate" in low or \
+                        "internalservererror" in low or \
+                        "error code: 5" in low or "overloaded" in low or \
+                        "connection" in low:
+                    partial = getattr(exc, "partial_usage", (0, 0))
+                    with open(formal / "swe-provider-interrupted.jsonl",
+                              "a") as fh:
+                        fh.write(json.dumps({
+                            "config": config, "instance_id": iid,
+                            "err": f"{type(exc).__name__}: {exc}"[:300],
+                            "tokens_in_partial": partial[0],
+                            "tokens_out_partial": partial[1],
+                            "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z")}) + "\n")
+                    print(f"PROVIDER HARD STOP (row not written): {exc}",
+                          flush=True)
                     shutil.rmtree(WORK / iid, ignore_errors=True)
                     return 4
                 raise
