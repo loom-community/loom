@@ -2,6 +2,16 @@
 
 All notable changes to LOOM are documented here.
 
+## 0.0.10 — 2026-12-22
+- Production-migration fixes: OpenAI-compatible adapter streams token chunks
+  by default and is stateless (tool-call history carried in messages with
+  call ids, safe for concurrent requests on one model instance);
+  agent.run_stream yields live run events; tools declaring a context
+  parameter receive the RunContext (never model-visible, for per-user
+  isolation); presets accept context= and journal=; CoreJournal accepts a
+  sink callback for persistence; core loom.simple_agent warns in favor of
+  loom.harness.simple_agent.
+
 ## 0.0.9 — 2026-12-22
 - Middleware ablation fixes (bench/ABLATION-RESULTS.md): approved exact tool
   payloads are no longer re-deferred for approval; summarization protects the
