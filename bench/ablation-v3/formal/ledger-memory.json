@@ -3,37 +3,37 @@
   "run_ids": [
     "formal-20261222"
   ],
-  "rows": 1499,
-  "total_tokens": 23855505,
+  "rows": 1577,
+  "total_tokens": 25755501,
   "token_cap_lane": null,
   "cap_pct": 0.0,
-  "agent_tokens": 23258900,
-  "judge_tokens": 273758,
-  "summarizer_tokens": 322847,
+  "agent_tokens": 24398099,
+  "judge_tokens": 289354,
+  "summarizer_tokens": 1068048,
   "failure_classes": {
-    "F": 266,
-    "M": 649
+    "F": 309,
+    "M": 674
   },
   "by_benchmark_config": {
     "locomo/deep": {
-      "n": 139,
-      "ok": 6,
-      "ok_rate": 0.0432,
-      "tokens_total": 545298,
-      "tokens_per_q_mean": 3923.0,
-      "agent_tokens_in_mean": 3548.2,
+      "n": 200,
+      "ok": 14,
+      "ok_rate": 0.07,
+      "tokens_total": 765054,
+      "tokens_per_q_mean": 3825.3,
+      "agent_tokens_in_mean": 3455.4,
       "summarizer_tokens_mean": 0,
-      "judge_tokens_mean": 162.2,
-      "wall_mean_s": 14.09,
-      "wall_p95_s": 29.66,
+      "judge_tokens_mean": 161.8,
+      "wall_mean_s": 13.33,
+      "wall_p95_s": 29.15,
       "compaction_rate": 1.0,
       "recall_mean": null,
-      "f1_mean": 0.05,
+      "f1_mean": 0.0635,
       "failure_classes": {
-        "F": 87,
-        "M": 46
+        "F": 121,
+        "M": 65
       },
-      "err_rows": 87
+      "err_rows": 121
     },
     "locomo/filesystem": {
       "n": 200,
@@ -132,24 +132,24 @@
       "err_rows": 142
     },
     "longmemeval/deep": {
-      "n": 58,
+      "n": 60,
       "ok": 5,
-      "ok_rate": 0.0862,
-      "tokens_total": 239662,
-      "tokens_per_q_mean": 4132.1,
-      "agent_tokens_in_mean": 3472.7,
+      "ok_rate": 0.0833,
+      "tokens_total": 261951,
+      "tokens_per_q_mean": 4365.9,
+      "agent_tokens_in_mean": 3649.8,
       "summarizer_tokens_mean": 0,
-      "judge_tokens_mean": 331.7,
-      "wall_mean_s": 12.55,
-      "wall_p95_s": 33.16,
+      "judge_tokens_mean": 351.8,
+      "wall_mean_s": 13.27,
+      "wall_p95_s": 39.14,
       "compaction_rate": 1.0,
       "recall_mean": null,
-      "f1_mean": 0.0731,
+      "f1_mean": 0.0707,
       "failure_classes": {
-        "M": 41,
-        "F": 12
+        "M": 42,
+        "F": 13
       },
-      "err_rows": 12
+      "err_rows": 13
     },
     "longmemeval/filesystem": {
       "n": 60,
@@ -248,20 +248,23 @@
       "err_rows": 25
     },
     "longmemeval/summarization-llm": {
-      "n": 3,
-      "ok": 3,
-      "ok_rate": 1.0,
-      "tokens_total": 342874,
-      "tokens_per_q_mean": 114291.3,
-      "agent_tokens_in_mean": 6429.7,
-      "summarizer_tokens_mean": 107615.7,
-      "judge_tokens_mean": 175.7,
-      "wall_mean_s": 115.17,
+      "n": 18,
+      "ok": 10,
+      "ok_rate": 0.5556,
+      "tokens_total": 2000825,
+      "tokens_per_q_mean": 111156.9,
+      "agent_tokens_in_mean": 51427.2,
+      "summarizer_tokens_mean": 59336,
+      "judge_tokens_mean": 246.6,
+      "wall_mean_s": 120.46,
       "wall_p95_s": 147.34,
-      "compaction_rate": 1.0,
+      "compaction_rate": 0.5556,
       "recall_mean": null,
-      "f1_mean": 0.3991,
-      "failure_classes": {},
+      "f1_mean": 0.4089,
+      "failure_classes": {
+        "M": 5,
+        "F": 8
+      },
       "err_rows": 0
     }
   },
