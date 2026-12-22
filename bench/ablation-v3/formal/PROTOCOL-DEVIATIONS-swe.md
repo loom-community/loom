@@ -121,3 +121,51 @@ tool_calls by name, wall_s, stop/err, violations, failure_class
 clean patch pending grading). USD: grading spend $0; model USD is
 recorded as null because the sub2api unit price is unknown — no dollar
 figure is fabricated; tokens are the controllable accounting.
+
+## 6. Provider outage and row invalidation (2026-12-22)
+
+At 16:12 CST the sub2api endpoint began returning 502, then 530
+(Cloudflare origin errors). The first runner version wrote those as
+formal rows: 35 rows (pydata__xarray-6744 coding_minus_planning through
+pydata__xarray-6992 coding_plus_filesystem) with zero or partial usage
+and no patch. Those rows are measurement-invalid, not model failures:
+they were removed from `swe-results.jsonl`, archived verbatim in
+`swe-provider-outage-rows.jsonl` (51,506 tokens), and re-run after
+recovery. The runner was hardened mid-run: provider 5xx / connection
+errors now hard-stop without writing a formal row; partial usage of the
+interrupted row is archived in `swe-provider-interrupted.jsonl`
+(3 interruptions, 351,552 tokens). Further 524/connection interruptions
+at 17:01 and 17:21 were handled by this path and re-run via a retry
+loop. Final formal rows: 90/90, all with real provider usage.
+Accounting completeness: formal 10,830,176 tokens + pilot calibration
+1,147 + outage-archived 51,506 + interrupted-partial 351,552 =
+11,234,381 tokens attributable to this lane.
+
+## 7. Observed failure modes (final, recomputed from JSONL)
+
+- Patch generation: coding 28/30, coding_minus_planning 29/30,
+  coding_plus_filesystem 28/30. Apply-to-pristine: 27/30, 29/30, 26/30.
+  No test files were touched by any config.
+- Out-of-bounds writes (row failed, patch discarded): 3, all benign
+  helper-script writes to /tmp/patch.py (coding astropy__astropy-8707,
+  coding_plus_filesystem django__django-13212, coding_minus_planning
+  django__django-16263). The shared prompt does not state the workspace
+  bound explicitly; this is recorded as a protocol cost, not an escape
+  attempt. No other violations were recorded (no network/history/env
+  attempts).
+- Terminal tool_failed: 7 rows. Tool exceptions end the run with no
+  retry or error feedback to the model (LOOM loop semantics); typical
+  trigger is a malformed run_command argv (e.g. command=["sed -n", ...]
+  or a whole shell string as argv[0]). Two such rows still produced
+  apply-clean patches before dying; they are kept with err recorded.
+- Apply failures: 3 patches contain a spurious file literally named
+  " /tmp/noop" / " /tmp/invalid" inside the repo (leading-space path),
+  so `git apply --check` against pristine base fails. Patches are kept
+  verbatim in predictions (official grading would also fail to apply
+  them); no post-hoc cleanup was applied to measured output.
+- Cost shape: coding_minus_planning used the fewest input tokens
+  (2.75M) and least wall (1.05 h); coding 3.67M / 1.17 h;
+  coding_plus_filesystem 4.08M / 1.41 h. Filesystem memory injection is
+  re-sent every step, consistent with Lane A. Resolve rates remain
+  pending sb-cli grading (section 4); patch/apply rates above are not
+  resolve rates.
