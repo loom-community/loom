@@ -8,9 +8,14 @@ Baseline: EXPERIMENT-PLAN-v3 §2–§3, Stage 0 adapter README
 (`bench/adapters/memory/README.md`), preregistered question lists
 (seed=20261222, unchanged: LongMemEval-S 60 = 6 types × 10;
 LoCoMo 200 = cat1–4 × 50). Model gpt-5.6-sol (sub2api) for agent,
-judge, and (below) LLM summarizer. Lane token cap 45M cumulative
-(agent + judge + summarizer), concurrency 1, disk-free floor 1.5GB
-checked before every config block.
+judge, and (below) LLM summarizer. Concurrency 1, disk-free floor
+1.5GB checked before every config block. Token budget: originally a
+45M lane cap; **cancelled by the user on 2026-12-22 before the formal
+run proper** (quota sufficient) — full token accounting is retained
+(agent/judge/summarizer split, ledger per checkpoint) because cost
+efficiency is an experimental metric, but no token-based stop applies.
+Usage materially above the Stage 0 extrapolation is flagged in
+checkpoint/final reports, not blocking.
 
 ### 1. Summarization must actually fire (multi-message seeding)
 
@@ -54,28 +59,25 @@ Stage 0 adapter only had the default. Formal runner adds
 callable>)`, same defaults (max_messages=20, tail=6), same seeding,
 summarizer = gpt-5.6-sol with a fixed fact-preserving prompt
 (names/dates/numbers/preferences/updates, old+new values), summarizer
-tokens recorded per row (`summarizer_tokens_in/out`) and counted
-against the lane cap. Relation to `deep`: `deep_agent()` defaults embed
+tokens recorded per row (`summarizer_tokens_in/out`) and included in
+`total_tokens` accounting. Relation to `deep`: `deep_agent()` defaults embed
 the **default hash** summarizer plus planning + filesystem (empty
 memory) + usage + subagents; `summarization-llm` is the standalone
 semantic-summary arm, `summarization` the standalone shipped-default
 arm. Neither is a subset of the other.
 
-Config-count rule (pre-registered before the formal probe rows):
-probe `summarization`, `summarization-llm`, `deep` on the first
-preregistered questions (probe rows are formal rows, same run_id).
-If pilot means + probe means project the 7-config total
-(60×7 + 200×7 = 1,820 rows) within the 45M lane cap, run all 7.
-Otherwise drop standalone `summarization` (its mechanism remains
-measured inside `deep`) and run 6 configs (1,560 rows):
+Config count: **7 configs** (60x7 + 200x7 = 1,820 rows):
 no-memory / full-history / raw-retrieval / filesystem /
-summarization-llm / deep. The question lists never change either way;
-the decision and projection arithmetic are recorded in the lane report
-and ledger. Rationale: the unknown cost driver is agents calling
-`read_offloaded_history` (re-inflating context to ≈full-history per
-extra step); Stage 0 ceiling estimate (61M for 6 configs) already
-exceeds the lane cap, so config count must be gated on measured
-retrieval behaviour, not assumed.
+summarization (shipped default) / summarization-llm / deep.
+A conditional 6-vs-7 rule was pre-registered when a 45M lane cap
+applied (drop standalone `summarization`, whose mechanism remains
+inside `deep`, if probe projection exceeded the cap); the user's
+2026-12-22 cancellation of token limits (above) mooted the condition
+before the formal run proper, so both summarizer variants run
+standalone and `deep` keeps its embedded default. The question lists
+never change. Probe rows (first preregistered questions for
+summarization/summarization-llm/deep) are formal rows under the same
+run_id, not a separate pilot.
 
 ### 4. Row schema, failure classes, resume, traces
 
@@ -95,8 +97,9 @@ summarization failure, expected compaction absent), M model (judged
 wrong, no err), B measurement (judge error, usage missing),
 P provider (exception from provider call), null when ok.
 Resume: existing (run_id, benchmark, config, question_id) rows are
-skipped, never duplicated; token cap is cumulative over the whole
-results file and checked before every row. Provider 429/rate-limit is
+skipped, never duplicated; cumulative token accounting is over the
+whole results file (runner cap parameter set effectively unbounded
+after the budget cancellation; accounting unchanged). Provider 429/rate-limit is
 a hard stop and the in-flight row is **not** written (resume-safe, no
 silent retry; SDK `max_retries=0` as in Stage 0). Traces: slim gzip
 per row under `formal/traces-memory/` (journal events, strings >2000

@@ -1,0 +1,75 @@
+{
+  "lane": "A-memory",
+  "run_ids": [
+    "formal-20261222"
+  ],
+  "rows": 9,
+  "total_tokens": 354860,
+  "token_cap_lane": null,
+  "cap_pct": 0.0,
+  "agent_tokens": 30401,
+  "judge_tokens": 1612,
+  "summarizer_tokens": 322847,
+  "failure_classes": {
+    "F": 1,
+    "M": 1
+  },
+  "by_benchmark_config": {
+    "longmemeval/deep": {
+      "n": 3,
+      "ok": 2,
+      "ok_rate": 0.6667,
+      "tokens_total": 4459,
+      "tokens_per_q_mean": 1486.3,
+      "agent_tokens_in_mean": 1234,
+      "summarizer_tokens_mean": 0,
+      "judge_tokens_mean": 186.7,
+      "wall_mean_s": 10.04,
+      "wall_p95_s": 23.2,
+      "compaction_rate": 1.0,
+      "recall_mean": null,
+      "f1_mean": 0.1141,
+      "failure_classes": {
+        "M": 1
+      },
+      "err_rows": 0
+    },
+    "longmemeval/summarization": {
+      "n": 3,
+      "ok": 2,
+      "ok_rate": 0.6667,
+      "tokens_total": 7527,
+      "tokens_per_q_mean": 2509,
+      "agent_tokens_in_mean": 2218,
+      "summarizer_tokens_mean": 0,
+      "judge_tokens_mean": 175,
+      "wall_mean_s": 6.04,
+      "wall_p95_s": 10.86,
+      "compaction_rate": 1.0,
+      "recall_mean": null,
+      "f1_mean": 0.088,
+      "failure_classes": {
+        "F": 1
+      },
+      "err_rows": 1
+    },
+    "longmemeval/summarization-llm": {
+      "n": 3,
+      "ok": 3,
+      "ok_rate": 1.0,
+      "tokens_total": 342874,
+      "tokens_per_q_mean": 114291.3,
+      "agent_tokens_in_mean": 6429.7,
+      "summarizer_tokens_mean": 107615.7,
+      "judge_tokens_mean": 175.7,
+      "wall_mean_s": 115.17,
+      "wall_p95_s": 147.34,
+      "compaction_rate": 1.0,
+      "recall_mean": null,
+      "f1_mean": 0.3991,
+      "failure_classes": {},
+      "err_rows": 0
+    }
+  },
+  "recompute": "python3 bench/adapters/memory/summarize.py bench/ablation-v3/formal/memory-results.jsonl --ledger bench/ablation-v3/formal/ledger-memory.json"
+}

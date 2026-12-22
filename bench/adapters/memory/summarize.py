@@ -29,7 +29,14 @@ def main() -> None:
     ap.add_argument("--cap", type=int, default=45_000_000)
     args = ap.parse_args()
 
-    rows = [json.loads(l) for l in Path(args.jsonl).read_text().splitlines() if l.strip()]
+    rows = []
+    for l in Path(args.jsonl).read_text().splitlines():
+        if not l.strip():
+            continue
+        try:
+            rows.append(json.loads(l))
+        except json.JSONDecodeError:
+            pass  # trailing partial line while runner is appending
     groups = defaultdict(list)
     for r in rows:
         groups[(r["benchmark"], r["config"])].append(r)
@@ -79,7 +86,7 @@ def main() -> None:
             "run_ids": sorted({r["run_id"] for r in rows}),
             "rows": len(rows),
             "total_tokens": total,
-            "token_cap_lane": args.cap,
+            "token_cap_lane": (args.cap if args.cap < 10**9 else None),  # null = cancelled 2026-12-22, accounting only
             "cap_pct": round(100 * total / args.cap, 2),
             "agent_tokens": sum(r["tokens_in"] + r["tokens_out"] for r in rows),
             "judge_tokens": sum(r["judge_tokens_in"] + r["judge_tokens_out"] for r in rows),
