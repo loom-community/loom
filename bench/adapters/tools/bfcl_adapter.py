@@ -112,7 +112,7 @@ def build_tools(entry: dict, instances: dict, recorder: list) -> list:
 
 
 async def run_entry(entry: dict, config: str, *, model=None, repo_root=None,
-                    system_prompt: str = "") -> dict:
+                    system_prompt: str = "", session_sink=None) -> dict:
     """Run one BFCL entry; return decoded calls + usage. Scoring is separate."""
     if not system_prompt:
         try:
@@ -126,6 +126,8 @@ async def run_entry(entry: dict, config: str, *, model=None, repo_root=None,
     tools = build_tools(entry, instances, recorder)
     session = LoomSession(config, tools, system_prompt=system_prompt,
                           model=model, repo_root=repo_root)
+    if session_sink is not None:
+        session_sink.append((session, recorder))
     decoded: list[list[list[str]]] = []
     for turn in entry["question"]:
         # question: list per turn of message dicts; take user content(s)
@@ -142,6 +144,7 @@ async def run_entry(entry: dict, config: str, *, model=None, repo_root=None,
         "tokens_in": session.tokens_in,
         "tokens_out": session.tokens_out,
         "steps": session.ledger_steps,
+        "tool_calls": len(recorder),
     }
 
 
