@@ -109,11 +109,13 @@ def classify(err: str | None, ok: bool, stop: str | None) -> str | None:
     if ok:
         return None
     text = (err or "").lower()
+    if stop in ("infrastructure_error", "timeout", "user_error"):
+        return "P"  # upstream: API disconnect / provider failure
     if any(k in text for k in ("timeout", "timed out", "429", "500", "502",
                                "503", "504", "connection", "rate limit",
                                "overloaded", "api error", "apierror")):
         return "P"
-    if any(k in text for k in ("checker", "evaluator", "reward", "judge")):
+    if text.startswith("checker") or "evaluator" in text:
         return "B"
     if err:
         return "F"
