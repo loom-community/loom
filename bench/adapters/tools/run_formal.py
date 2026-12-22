@@ -105,10 +105,20 @@ def row_tokens(row: dict) -> int:
             + (row.get("judge_tokens") or 0))
 
 
-def classify(err: str | None, ok: bool, stop: str | None) -> str | None:
+def classify(err: str | None, ok: bool, stop: str | None,
+             config: str = "") -> str | None:
     if ok:
         return None
     text = (err or "").lower()
+    # Summarization compaction (deep/summarization configs) slices a tail
+    # that can start with an orphan tool message; the endpoint answers
+    # 502 for orphan tool messages (probe-verified 2026-12-22, see
+    # PROTOCOL-DEVIATIONS-tools.md). That is a framework defect, not
+    # provider flakiness.
+    if config in ("deep", "summarization") and (
+            stop == "infrastructure_error" or "502" in text
+            or "overloaded" in text):
+        return "F"
     if stop in ("infrastructure_error", "timeout", "user_error"):
         return "P"  # upstream: API disconnect / provider failure
     if any(k in text for k in ("timeout", "timed out", "429", "500", "502",
@@ -311,7 +321,7 @@ class FormalRunner:
             judge_tokens=None,
             wall_s=wall, steps=session.ledger_steps if session else 0,
             tool_calls=tool_calls, stop=stop, err=err,
-            failure_class=classify(err, ok, stop), trace_file=trace,
+            failure_class=classify(err, ok, stop, config), trace_file=trace,
             seed=SEED + item["trial"],
             ts=datetime.now(timezone.utc).isoformat())
 
@@ -376,7 +386,7 @@ class FormalRunner:
             steps=usage.get("steps",
                             session.ledger_steps if session else 0),
             tool_calls=len(recorder), stop=stop, err=err,
-            failure_class=classify(err, ok, stop), trace_file=trace,
+            failure_class=classify(err, ok, stop, config), trace_file=trace,
             seed=SEED, ts=datetime.now(timezone.utc).isoformat())
 
     @staticmethod

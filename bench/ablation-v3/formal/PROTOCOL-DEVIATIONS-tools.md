@@ -58,3 +58,26 @@ BFCL base50+long_context50 × simple/planning/summarization × 1 = 300。
 - 上游钉版：tau2 v1.0.1 tarball /tmp/tau2-v101（sha256 见 LANE-B-REPORT），
   bfcl-eval 3.0.0（venv /tmp/lane-b-pilot-venv，Python 3.12.16，
   BFCL 数据 site-packages/data 的 v3 文件）。venv/上游均在根盘 /tmp。
+
+## 4. 2026-12-22 15:16 追加：summarization/deep 502 = 框架缺陷（F）
+
+- 前 29 会话中 deep tau2 4/5、summarization BFCL 2/4 以 provider 502
+  终止（simple 1/9、planning 0/9），与其它配置成功交错，非时段故障。
+- 复现（retail 97 deep，队列外诊断会话，agent token 26,392 未入正式
+  JSONL）：异常在 agent 侧 openai.InternalServerError 502，发生时
+  LOOM messages 12 条/14,428 chars。
+- 根因：SummarizationMiddleware 触发条件为 messages>20 **或**
+  chars>max_messages*200=4000，工具结果使 chars 很快超限，压缩频繁
+  触发；tail 切片（最后 6 条）可始于 tool message，其 assistant
+  tool_calls 已被移入 offload 中段，形成 orphan tool message。
+- 探针实测（同端点最小请求）：plain/extra_key（offloaded_history
+  额外字段）/mid_system 均 OK，**orphan_tool → 502**。故此类 502
+  归 F（框架），非 P。runner classify 已按 config 区分
+  （deep/summarization 的 502/overloaded/infrastructure_error → F），
+  既有 6 行已回溯改类并留 failure_class_note。
+- 处置：不修 LOOM 源码、不改 adapter 净化、不重试——中途改 treatment
+  会使已跑行与他 lane 不可比；deep/summarization 的 F 失败率本身即
+  消融结论的一部分，正式跑照常完成并如实报告。修复建议（供 LOOM
+  后续）：tail 边界向后对齐到非 tool message，或压缩时成对保留
+  assistant tool_calls+tool results；openai_compatible 发送前剥离
+  非标准字段。
