@@ -3,16 +3,17 @@
   "run_ids": [
     "formal-20261222"
   ],
-  "rows": 297,
-  "total_tokens": 857595,
+  "rows": 359,
+  "total_tokens": 1411032,
   "token_cap_lane": null,
   "cap_pct": 0.0,
-  "agent_tokens": 482689,
-  "judge_tokens": 52059,
+  "agent_tokens": 1024361,
+  "judge_tokens": 63824,
   "summarizer_tokens": 322847,
   "failure_classes": {
     "F": 1,
-    "M": 237
+    "M": 256,
+    "P": 1
   },
   "by_benchmark_config": {
     "locomo/no-memory": {
@@ -31,6 +32,25 @@
       "f1_mean": 0.1187,
       "failure_classes": {
         "M": 177
+      },
+      "err_rows": 0
+    },
+    "locomo/raw-retrieval": {
+      "n": 30,
+      "ok": 18,
+      "ok_rate": 0.6,
+      "tokens_total": 113684,
+      "tokens_per_q_mean": 3789.5,
+      "agent_tokens_in_mean": 3589.5,
+      "summarizer_tokens_mean": 0,
+      "judge_tokens_mean": 166.4,
+      "wall_mean_s": 8.25,
+      "wall_p95_s": 13.36,
+      "compaction_rate": 0.0,
+      "recall_mean": 0.8667,
+      "f1_mean": 0.456,
+      "failure_classes": {
+        "M": 12
       },
       "err_rows": 0
     },
@@ -73,23 +93,24 @@
       "err_rows": 0
     },
     "longmemeval/raw-retrieval": {
-      "n": 28,
-      "ok": 22,
-      "ok_rate": 0.7857,
-      "tokens_total": 408321,
-      "tokens_per_q_mean": 14582.9,
-      "agent_tokens_in_mean": 14273.7,
+      "n": 60,
+      "ok": 46,
+      "ok_rate": 0.7667,
+      "tokens_total": 848074,
+      "tokens_per_q_mean": 14134.6,
+      "agent_tokens_in_mean": 13834.2,
       "summarizer_tokens_mean": 0,
-      "judge_tokens_mean": 224.6,
-      "wall_mean_s": 9.61,
-      "wall_p95_s": 24.33,
+      "judge_tokens_mean": 217.7,
+      "wall_mean_s": 8.77,
+      "wall_p95_s": 23.34,
       "compaction_rate": 0.0,
-      "recall_mean": 0.9643,
-      "f1_mean": 0.4129,
+      "recall_mean": 0.9492,
+      "f1_mean": 0.4253,
       "failure_classes": {
-        "M": 6
+        "M": 13,
+        "P": 1
       },
-      "err_rows": 0
+      "err_rows": 1
     },
     "longmemeval/summarization": {
       "n": 3,
