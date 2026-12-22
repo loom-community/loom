@@ -4,7 +4,13 @@ Configs: simple / +planning / +filesystem / +summarization / deep(full) / coding
 Tasks: T1 multistep chain, T2 long-doc needle, T3 coding fix, T4 cross-session memory
 Metrics: success (deterministic check), steps, tokens, wall_s, tool_calls
 """
-import asyncio, json, os, pathlib, sys, tempfile, time
+import asyncio
+import json
+import os
+import pathlib
+import sys
+import tempfile
+import time
 
 sys.path.insert(0, 'src')
 from loom import Budget, tool
@@ -61,17 +67,17 @@ async def run_agent(agent, prompt):
 
 TASKS = {
     'T1_multistep': (
-        'Use get_price for each item. Compute total cost of: 2 apple, 3 banana, 1 cherry, '
-        '4 date, 2 elderberry, 1 fig. Then add 10% tax. Reply with the final amount only.',
+        ('Use get_price for each item. Compute total cost of: 2 apple, 3 banana, 1 cherry, '
+        '4 date, 2 elderberry, 1 fig. Then add 10% tax. Reply with the final amount only.'),
         lambda out, ws: '126.5' in out),
     'T2_longdoc': (
-        'Use read_doc with doc_id "report" and answer: what is the vault code, who is the '
-        'approver, and what is the budget ceiling? Reply with all three facts.',
+        ('Use read_doc with doc_id "report" and answer: what is the vault code, who is the '
+        'approver, and what is the budget ceiling? Reply with all three facts.'),
         lambda out, ws: all(x in out.replace(',', '') for x in ('4815', 'Lin', '92000'))),
     'T3_coding': (
-        'In the workspace there is calc.py with a bug: add(a,b) returns a-b. '
+        ('In the workspace there is calc.py with a bug: add(a,b) returns a-b. '
         'Fix it so add returns a+b, then verify by running python3 -c "from calc import add; print(add(2,3))" '
-        'if you have command tools; otherwise just fix the file. Reply done when fixed.',
+        'if you have command tools; otherwise just fix the file. Reply done when fixed.'),
         lambda out, ws: (pathlib.Path(ws)/'calc.py').read_text().count('a+b') >= 1
         and 'a-b' not in (pathlib.Path(ws)/'calc.py').read_text()),
 }
