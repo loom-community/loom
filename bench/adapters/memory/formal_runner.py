@@ -290,6 +290,7 @@ async def main() -> None:
         assert not missing, (b, missing[:5])
 
     model = make_model(stream=False)
+    consec_provider_err = 0
     with out.open("a") as fh:
         for config in configs:
             free = shutil.disk_usage("/data/disk").free
@@ -376,6 +377,15 @@ async def main() -> None:
                                            + row["summarizer_tokens_in"]
                                            + row["summarizer_tokens_out"])
                     row["failure_class"] = classify(row)
+                    if row["failure_class"] == "P":
+                        consec_provider_err += 1
+                        if consec_provider_err >= 5:
+                            print(f"PROVIDER OUTAGE hard stop after {consec_provider_err} "
+                                  f"consecutive provider errors (row not written): {row['err']}",
+                                  flush=True)
+                            return
+                    else:
+                        consec_provider_err = 0
                     row["trace"] = write_trace(traces_dir, row, journal_events, r["output"])
                     spent += row["total_tokens"]
                     fh.write(json.dumps(row, ensure_ascii=False) + "\n")

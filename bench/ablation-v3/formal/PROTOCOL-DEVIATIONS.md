@@ -118,3 +118,28 @@ state seeding because `Agent.run(prompt)` has no history API;
 per-turn `run()` ingestion would cost quadratic tokens and is not
 what any shipped preset does. Scores are "<benchmark> subset under
 LOOM harness", not official leaderboard numbers.
+
+### 6. Provider outage incident (2026-12-22) and P-row rerun rule
+
+The sub2api endpoint returned sustained 502/524/530 errors starting
+~15:13 CST (first isolated P rows in raw-retrieval, then a full outage
+during LoCoMo full-history). Because provider-exception rows were
+written and deduped by resume, the runner burned through 1,032 rows
+(failure_class P, zero tokens, no output) across
+full-history/filesystem/summarization/deep/summarization-llm before
+manual stop at 16:21. These rows are not measurements. Recovery rule
+(applied uniformly, no question selection): all failure_class=P rows
+are quarantined verbatim to
+`formal/memory-provider-incident-20261222.jsonl` (committed) and
+removed from `memory-results.jsonl`; the same preregistered questions
+are re-run under the same run_id after the provider recovers.
+Valid rows (578 at incident checkpoint) are untouched. Runner
+hardening added after the incident (measurement protection, no config
+change): 5 consecutive provider-error rows trigger a hard stop, with
+the 5th row not written; any P rows written before the stop are
+quarantined and re-run under the same rule. A related checkpoint
+incident: `git rebase` during a checkpoint replaced
+`memory-results.jsonl`, orphaning the runner's append fd (rows went
+to a deleted inode); all rows were recovered byte-complete from
+`/proc/<pid>/fd` (359/359 unique, token sum matching the run log)
+before relaunch. Checkpoints thereafter stop the runner first.
