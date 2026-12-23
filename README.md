@@ -37,7 +37,7 @@ The hard part of production agents is not one model call, but everything around 
 Requires Python 3.11 or newer. Install the published PyPI package with pip:
 
 ```bash
-pip install loom-runtime==0.0.5
+pip install loom-runtime
 ```
 
 For development from source:

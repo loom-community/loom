@@ -24,6 +24,10 @@ jobs:
             echo "== $f"
             LOOM_REAL_MODEL=0 PYTHONPATH=src uv run python "$f" > /dev/null
           done
+          for m in examples.deep_research_agent.research examples.medical_assistant.medical_assistant examples.sell_outreach_agent; do
+            echo "== $m"
+            LOOM_REAL_MODEL=0 PYTHONPATH=src uv run python -m "$m" > /dev/null
+          done
       - name: Run engineering probes
         run: PYTHONPATH=src uv run python bench/engineering_suite.py
       - name: Validate workflow syntax
