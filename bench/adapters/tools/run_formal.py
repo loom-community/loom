@@ -145,6 +145,11 @@ def write_trace(name: str, payload: dict) -> str:
 def update_ledger(run_id: str, stop_reason: str | None = None) -> dict:
     rows = read_rows()
     formal_tokens = sum(row_tokens(r) for r in rows)
+    archive = FORMAL / "tools-outage-archive.jsonl"
+    archive_tokens = 0
+    if archive.exists():
+        archive_tokens = sum(row_tokens(json.loads(l)) for l in
+                             archive.read_text().splitlines() if l.strip())
     by_cell = collections.Counter(
         f"{r['benchmark']}/{r['domain']}/{r['config']}" for r in rows)
     ledger = {
@@ -154,7 +159,8 @@ def update_ledger(run_id: str, stop_reason: str | None = None) -> dict:
         "token_cap_note": "lifted by user 2026-12-22; accounting only",
         "prior_pilot_tokens": PILOT_TOKENS,
         "formal_tokens": formal_tokens,
-        "cumulative_lane_tokens": PILOT_TOKENS + formal_tokens,
+        "outage_archive_tokens": archive_tokens,
+        "cumulative_lane_tokens": PILOT_TOKENS + formal_tokens + archive_tokens,
         "agent_tokens": sum(r.get("tokens_in", 0) + r.get("tokens_out", 0)
                             for r in rows),
         "user_sim_tokens": sum(r.get("user_sim_tokens") or 0 for r in rows),
@@ -437,6 +443,7 @@ def main() -> int:
     runner = FormalRunner(args.bfcl_data_dir)
     update_ledger(runner.run_id)
     ran = 0
+    consecutive_err = 0
     for item in remaining:
         if args.max_sessions and ran >= args.max_sessions:
             update_ledger(runner.run_id, "max_sessions_reached")
@@ -454,6 +461,11 @@ def main() -> int:
             row = runner.run_bfcl(item)
         runner.writer.write(**row)
         ran += 1
+        consecutive_err = consecutive_err + 1 if row["err"] else 0
+        if consecutive_err >= 6:
+            print("OUTAGE GUARD: 6 consecutive error rows, sleeping 600s", flush=True)
+            time.sleep(600)
+            consecutive_err = 0
         ledger = update_ledger(runner.run_id)
         print(f"[{ledger['sessions_done']}/750] {item['benchmark']} "
               f"{item['domain']} {item['config']} task={item['task_id']} "

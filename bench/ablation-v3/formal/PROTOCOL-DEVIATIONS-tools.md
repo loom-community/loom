@@ -81,3 +81,17 @@ BFCL base50+long_context50 × simple/planning/summarization × 1 = 300。
   后续）：tail 边界向后对齐到非 tool message，或压缩时成对保留
   assistant tool_calls+tool results；openai_compatible 发送前剥离
   非标准字段。
+
+## 5. 2026-12-23 追加：provider outage 行隔离重跑
+
+- 2026-12-22 19:33-19:39 UTC provider outage（BFCL 503x66，6 分钟内
+  快速失败；同小时 P 类共 132 行）。runner 无 outage 熔断，队列在
+  outage 中烧穿，绝对成功率与 pass^k 被污染。
+- 处置（与 Lane A/C 先例一致）：P 类中 503/overloaded/
+  infrastructure_error 行（137 行）移入
+  formal/tools-outage-archive.jsonl（traces 复制到
+  formal/traces-tools-outage-archive/），从主 JSONL 移除后由同一
+  runner 断点续跑补齐；账本 cumulative 含 archive token。
+  BFCL 900s 超时 8 行（模型循环爆炸，单行最高 2.78M token/523 步）
+  与 missing-basis 1 行不重跑，保留原行。
+- runner 新增 outage guard：连续 6 行 err 睡眠 600s。
