@@ -31,14 +31,26 @@ def test_subprocess_hard_kill_resumes_from_checkpoint_without_rerunning_done_nod
     count_path = tmp_path / "calls.txt"
     process = multiprocessing.Process(target=_crash_worker, args=(str(tmp_path), str(count_path)))
     process.start()
-    deadline = time.monotonic() + 3
-    while time.monotonic() < deadline:
-        if (tmp_path / "crash.jsonl").exists():
-            break
-        time.sleep(0.01)
+    checkpoint_path = tmp_path / "crash.jsonl"
+    deadline = time.monotonic() + 30
+    first_checkpointed = False
+    while time.monotonic() < deadline and not first_checkpointed:
+        if checkpoint_path.exists():
+            for line in checkpoint_path.read_text(encoding="utf-8").splitlines():
+                try:
+                    snapshot = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if "first" in snapshot.get("done", []):
+                    first_checkpointed = True
+                    break
+        if not first_checkpointed:
+            assert process.is_alive(), "crash worker exited before checkpointing the first node"
+            time.sleep(0.01)
+    assert first_checkpointed, "first node was not checkpointed before the deadline"
     os.kill(process.pid, 9)
-    process.join(3)
-    assert process.exitcode != 0
+    process.join(5)
+    assert process.exitcode == -9
     result = __import__("asyncio").run(
         Runner(make([NodeBase(id="first", type="agent"), NodeBase(id="slow", type="agent")]),
                FileCheckpointStore(tmp_path), lambda node, state, inputs: {"writes": {node.id: True}}).run(run_id="crash")
