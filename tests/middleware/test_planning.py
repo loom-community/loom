@@ -137,3 +137,28 @@ async def test_update_step_rejects_second_in_progress_and_blocked_replans():
     assert middleware.plan.version > version_before
     assert {step.id: step.status for step in middleware.plan.steps}["a"] == "blocked"
     assert any(event["kind"] == "plan_replanned" for event in middleware.journal.events)
+
+
+def test_write_plan_schema_declares_step_item_shape():
+    middleware = PlanningMiddleware()
+    write_plan = next(item for item in middleware.tools if item.name == "write_plan")
+
+    items = write_plan.schema["properties"]["steps"]["items"]
+
+    assert items["required"] == ["id", "title"]
+    assert set(items["properties"]) == {"id", "title", "status", "detail"}
+    assert items["properties"]["status"]["enum"] == [
+        "pending", "in_progress", "completed", "blocked", "cancelled",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_write_plan_reports_missing_step_fields_actionably():
+    middleware = PlanningMiddleware()
+    write_plan = next(item for item in middleware.tools if item.name == "write_plan")
+
+    with pytest.raises(ValueError, match="each plan step requires 'id' and 'title'"):
+        await write_plan.call(steps=[{"step_id": "s1", "description": "Load context"}])
+
+    assert middleware.plan.steps == []
+    assert middleware.plan.version == 0

@@ -22,6 +22,13 @@ class ToolFailed(LoomError):
         self.tool_name, self.message = tool_name, message
 
 
+class InvalidToolArguments(LoomError):
+    """A provider emitted tool-call arguments that are not valid JSON."""
+    def __init__(self, tool_name: str, message: str):
+        super().__init__(f"{tool_name}: {message}")
+        self.tool_name, self.message = tool_name, message
+
+
 class Deferred(LoomError):
     """Execution is paused pending an external approval decision."""
     def __init__(self, request_id: str, action: object):

@@ -54,7 +54,16 @@ class PlanningMiddleware:
         return Tool(
             "write_plan", "Create or replace the structured execution plan.", write_plan,
             side_effect="write", requires_approval=False,
-            schema={"type": "object", "properties": {"steps": {"type": "array"}}, "required": ["steps"]},
+            schema={"type": "object", "properties": {"steps": {"type": "array", "items": {
+                "type": "object", "properties": {
+                    "id": {"type": "string"},
+                    "title": {"type": "string"},
+                    "status": {"type": "string", "enum": [
+                        "pending", "in_progress", "completed", "blocked", "cancelled",
+                    ]},
+                    "detail": {"type": "string"},
+                }, "required": ["id", "title"],
+            }}}, "required": ["steps"]},
         )
 
     def _update_tool(self) -> Tool:
@@ -80,6 +89,9 @@ class PlanningMiddleware:
 
     @staticmethod
     def _steps(raw: list[dict[str, Any]]) -> list[PlanStep]:
+        for item in raw:
+            if "id" not in item or "title" not in item:
+                raise ValueError("each plan step requires 'id' and 'title'")
         steps = [PlanStep(
             id=str(item["id"]), title=str(item["title"]),
             status=item.get("status", "pending"), detail=str(item.get("detail", "")),

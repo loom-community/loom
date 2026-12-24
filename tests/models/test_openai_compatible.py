@@ -1,8 +1,12 @@
 import asyncio
 import json
 
+import pytest
+
 from loom import Budget, simple_agent, tool
+from loom.core.errors import InvalidToolArguments
 from loom.models import OpenAICompatibleModel
+from loom.models import openai_compatible as adapter
 
 
 def test_tool_schema_strips_nonstandard_fields():
@@ -87,3 +91,180 @@ def test_sdk_client_handles_text_tool_calls_and_usage():
 
 async def _collect(iterator):
     return [event async for event in iterator]
+
+
+MALFORMED_ARGS = '{"value": "ok"}, {"value": "ok"}]}'
+
+
+def _stream_client(responses):
+    """Client yielding one scripted delta-chunk sequence per model call."""
+    class Completions:
+        async def create(self, **kwargs):
+            chunks = responses.pop(0)
+
+            async def stream():
+                for chunk in chunks:
+                    yield chunk
+            return stream()
+
+    class Client:
+        chat = type("Chat", (), {"completions": Completions()})()
+
+    return Client()
+
+
+def _tool_call_chunks(arguments, *, name="lookup", call_id="call_1"):
+    return [
+        {"choices": [{"delta": {"tool_calls": [
+            {"index": 0, "id": call_id, "function": {"name": name, "arguments": ""}}]}}]},
+        {"choices": [{"delta": {"tool_calls": [
+            {"index": 0, "function": {"arguments": arguments}}]}}]},
+    ]
+
+
+def test_streamed_malformed_tool_arguments_raise_structured_error():
+    model = OpenAICompatibleModel(
+        base_url="https://x/v1", api_key="k", model="m",
+        client=_stream_client([_tool_call_chunks(MALFORMED_ARGS)]),
+    )
+    request = __import__("loom.core.model", fromlist=["ModelRequest"]).ModelRequest(
+        [{"role": "user", "content": "hi"}],
+        [{"name": "lookup", "description": "Look up", "parameters": {"type": "object"}}],
+    )
+
+    with pytest.raises(InvalidToolArguments) as caught:
+        asyncio.run(_collect(model.complete(request)))
+
+    assert caught.value.tool_name == "lookup"
+
+
+def test_non_streamed_malformed_tool_arguments_raise_structured_error():
+    def transport(url, payload, key):
+        return {"choices": [{"message": {"tool_calls": [{"id": "call_1", "type": "function",
+                "function": {"name": "lookup", "arguments": MALFORMED_ARGS}}]}}], "usage": {}}
+
+    model = OpenAICompatibleModel(base_url="https://x/v1", api_key="k", model="m",
+                                  transport=transport)
+    request = __import__("loom.core.model", fromlist=["ModelRequest"]).ModelRequest(
+        [{"role": "user", "content": "hi"}],
+        [{"name": "lookup", "description": "Look up", "parameters": {"type": "object"}}],
+    )
+
+    with pytest.raises(InvalidToolArguments):
+        asyncio.run(_collect(model.complete(request)))
+
+
+def test_malformed_tool_arguments_retry_without_running_the_tool():
+    seen = []
+
+    @tool(side_effect="write")
+    async def lookup(value: str) -> str:
+        """Look up a value."""
+        seen.append(value)
+        return value
+
+    model = OpenAICompatibleModel(
+        base_url="https://x/v1", api_key="k", model="m",
+        client=_stream_client([
+            _tool_call_chunks(MALFORMED_ARGS),
+            _tool_call_chunks('{"value": "ok"}', call_id="call_2"),
+            [{"choices": [{"delta": {"content": "done"}}]}],
+        ]),
+    )
+    agent = simple_agent(model=model, tools=[lookup], budget=Budget(steps=6))
+
+    result = asyncio.run(agent.run("look it up"))
+
+    assert result.stop_reason is None
+    assert result.output == "done"
+    assert seen == ["ok"]
+
+
+def test_repeated_malformed_tool_arguments_stop_at_step_budget():
+    seen = []
+
+    @tool(side_effect="write")
+    async def lookup(value: str) -> str:
+        """Look up a value."""
+        seen.append(value)
+        return value
+
+    model = OpenAICompatibleModel(
+        base_url="https://x/v1", api_key="k", model="m",
+        client=_stream_client([_tool_call_chunks(MALFORMED_ARGS) for _ in range(4)]),
+    )
+    agent = simple_agent(model=model, tools=[lookup], budget=Budget(steps=2))
+
+    result = asyncio.run(agent.run("look it up"))
+
+    assert result.stop_reason is not None
+    assert result.stop_reason.code == "steps_exceeded"
+    assert seen == []
+
+
+def _recording_client_factory(instances, responses=None):
+    class Completions:
+        async def create(self, **kwargs):
+            if responses is not None:
+                chunks_for_call = responses.pop(0)
+
+                async def scripted():
+                    for chunk in chunks_for_call:
+                        yield chunk
+                return scripted()
+
+            async def chunks():
+                yield {"choices": [{"delta": {"content": "hi"}}]}
+            return chunks()
+
+    class Client:
+        chat = type("Chat", (), {"completions": Completions()})()
+
+        def __init__(self, **kwargs):
+            self.closed = 0
+            instances.append(self)
+
+        async def close(self):
+            self.closed += 1
+
+    return Client
+
+
+def _text_request():
+    return __import__("loom.core.model", fromlist=["ModelRequest"]).ModelRequest(
+        [{"role": "user", "content": "hi"}], [])
+
+
+def test_owned_streaming_client_is_closed(monkeypatch):
+    instances = []
+    monkeypatch.setattr(adapter, "AsyncOpenAI", _recording_client_factory(instances))
+    model = adapter.OpenAICompatibleModel(base_url="https://x/v1", api_key="k", model="m")
+
+    asyncio.run(_collect(model.complete(_text_request())))
+
+    assert [instance.closed for instance in instances] == [1]
+
+
+def test_owned_client_is_closed_even_when_arguments_are_malformed(monkeypatch):
+    instances = []
+    monkeypatch.setattr(adapter, "AsyncOpenAI", _recording_client_factory(
+        instances, [_tool_call_chunks(MALFORMED_ARGS)]))
+    model = adapter.OpenAICompatibleModel(base_url="https://x/v1", api_key="k", model="m")
+
+    with pytest.raises(InvalidToolArguments):
+        asyncio.run(_collect(model.complete(_text_request())))
+
+    assert [instance.closed for instance in instances] == [1]
+
+
+def test_injected_client_is_left_open(monkeypatch):
+    instances = []
+    monkeypatch.setattr(adapter, "AsyncOpenAI", _recording_client_factory(instances))
+    injected = _recording_client_factory([])()
+    model = adapter.OpenAICompatibleModel(base_url="https://x/v1", api_key="k", model="m",
+                                          client=injected)
+
+    asyncio.run(_collect(model.complete(_text_request())))
+
+    assert injected.closed == 0
+    assert instances == []

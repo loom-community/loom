@@ -9,7 +9,7 @@ from typing import Any
 
 from .budget import UsageLedger
 from .context import RunContext
-from .errors import BudgetExceeded, PolicyDenied
+from .errors import BudgetExceeded, InvalidToolArguments, PolicyDenied
 from .middleware import MiddlewareStack
 from .model import Model, ModelRequest
 from .policy import Policy
@@ -353,7 +353,14 @@ class AgentLoop:
                     elif event.kind == "tool_call":
                         self.context.emit("tool", "args", name=event.tool_name, args=event.tool_args)
                 return events
-            events = await self.middleware.model_call(self.context, request, complete)
+            try:
+                events = await self.middleware.model_call(self.context, request, complete)
+            except InvalidToolArguments as exc:
+                self.messages.append({"role": "user", "content": (
+                    f"ModelRetry: tool arguments were not valid JSON ({exc}). "
+                    "Re-emit the tool call with valid JSON arguments."
+                )})
+                continue
             for event in events:
                 if event.input_tokens or event.output_tokens or event.cost:
                     self.ledger.add_tokens(event.input_tokens, event.output_tokens)
