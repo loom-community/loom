@@ -116,12 +116,20 @@ class MCPClient:
             return self
         if not self.command:
             raise MCPError("no MCP command or URL configured")
-        self._proc = await asyncio.create_subprocess_exec(*self.command, stdin=asyncio.subprocess.PIPE,
-                                                           stdout=asyncio.subprocess.PIPE)
+        self._proc = await self._spawn()
         await self._request("initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
                                              "clientInfo": {"name": "loom", "version": "0.0.1"}})
         await self._request("notifications/initialized", {})
         return self
+
+    async def _spawn(self):
+        if not self.command:
+            raise MCPError("no MCP command or URL configured")
+        try:
+            return await asyncio.create_subprocess_exec(*self.command, stdin=asyncio.subprocess.PIPE,
+                                                        stdout=asyncio.subprocess.PIPE)
+        except OSError as exc:
+            raise MCPError(f"failed to start MCP server {self.command!r}: {exc}") from exc
 
     async def _http_request(self, payload: bytes) -> dict[str, Any]:
         def send() -> dict[str, Any]:
@@ -131,11 +139,11 @@ class MCPClient:
                 return _sse_json(body) if body.strip() else {}
         return await asyncio.to_thread(send)
 
-    async def _request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+    async def _request(self, method: str, params: dict[str, Any], *, _reconnect: bool = True) -> dict[str, Any]:
         self._next_id += 1
         ident = self._next_id
         payload = json.dumps({"jsonrpc": "2.0", "id": ident, "method": method, "params": params}).encode()
-        attempts = self.reconnects + 1
+        attempts = self.reconnects + 1 if _reconnect else 1
         for attempt in range(attempts):
             try:
                 if self.is_http:
@@ -148,7 +156,13 @@ class MCPClient:
                     while True:
                         line = await asyncio.wait_for(self._proc.stdout.readline(), self.timeout)
                         if not line:
-                            raise ConnectionError("MCP server closed stdout")
+                            try:
+                                await asyncio.wait_for(self._proc.wait(), 1.0)
+                            except TimeoutError:
+                                pass
+                            raise ConnectionError(
+                                f"MCP server {self.command!r} closed stdout "
+                                f"(exit code {self._proc.returncode}); check the command and script path")
                         msg = json.loads(line)
                         if msg.get("id") != ident:
                             continue
@@ -163,11 +177,11 @@ class MCPClient:
                 if attempt + 1 == attempts:
                     raise MCPError(str(exc)) from exc
                 if not self.is_http and self.command:
-                    self._proc = await asyncio.create_subprocess_exec(*self.command, stdin=asyncio.subprocess.PIPE,
-                                                                       stdout=asyncio.subprocess.PIPE)
+                    self._proc = await self._spawn()
                     await self._request("initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
-                                                        "clientInfo": {"name": "loom", "version": "0.0.1"}})
-                    await self._request("notifications/initialized", {})
+                                                        "clientInfo": {"name": "loom", "version": "0.0.1"}},
+                                        _reconnect=False)
+                    await self._request("notifications/initialized", {}, _reconnect=False)
 
         raise MCPError("MCP request failed")
 
