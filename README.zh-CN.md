@@ -4,6 +4,8 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+**LOOM — Loop Orchestration & Operations Management（循环编排与运行管理）。**
+
 **可重放、可门禁、有预算的治理型 Agent。**
 
 LOOM 是一个极简可扩展的 Agent 运行时，像织机一样把 Agent 编织进工作流。

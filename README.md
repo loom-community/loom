@@ -4,6 +4,8 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+**LOOM — Loop Orchestration & Operations Management.**
+
 **Governed agents you can replay, gate, and budget.**
 
 LOOM is a minimal, extensible agent runtime that weaves agents into workflows.
