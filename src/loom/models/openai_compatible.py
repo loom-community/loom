@@ -69,7 +69,8 @@ class OpenAICompatibleModel:
             try:
                 calls: dict[int, dict[str, Any]] = {}
                 usage_data = {"input_tokens": 0, "output_tokens": 0, "cost": 0.0}
-                stream = await client.chat.completions.create(stream=True, **kwargs)
+                stream = await client.chat.completions.create(
+                    stream=True, stream_options={"include_usage": True}, **kwargs)
                 async for chunk in stream:
                     data = chunk.model_dump() if hasattr(chunk, "model_dump") else chunk
                     usage = data.get("usage") or {}

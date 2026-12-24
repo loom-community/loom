@@ -2,6 +2,21 @@
 
 All notable changes to LOOM are documented here.
 
+## 0.0.11 — 2026-12-24
+- Downstream-migration capabilities (all default-off or additive; 0.0.10
+  behavior unchanged): the OpenAI-compatible streaming branch now requests
+  `stream_options={"include_usage": true}` so compatible providers
+  (DeepSeek/Qwen/Bailian) report final usage, which settles into
+  `LoopResult.usage`; `tool:completed` events keep the distilled `result`
+  summary and add `raw_result` with the full tool output (journal unchanged);
+  `AgentLoop(continue_on_tool_error=True)` converts tool exceptions into a
+  `{"ok": false, "tool": ..., "error": ...}` JSON envelope tool message and
+  lets the conversation continue (budget stops still terminate);
+  `Budget(total_tool_calls=N)` caps the total number of tool calls across
+  all tools, stopping with `total_tool_calls_exceeded` and counting child
+  ledgers into the parent cap; all `loom.harness.*` presets accept
+  `prepare=` and forward it to the governed loop.
+
 ## 0.0.10 — 2026-12-22
 - Production-migration fixes: OpenAI-compatible adapter streams token chunks
   by default and is stateless (tool-call history carried in messages with

@@ -268,3 +268,50 @@ def test_injected_client_is_left_open(monkeypatch):
 
     assert injected.closed == 0
     assert instances == []
+
+
+def test_streaming_requests_include_usage_by_default():
+    captured = {}
+
+    class Completions:
+        async def create(self, **kwargs):
+            captured.update(kwargs)
+
+            async def chunks():
+                yield {"choices": [{"delta": {"content": "hi"}}]}
+            return chunks()
+
+    class Client:
+        chat = type("Chat", (), {"completions": Completions()})()
+
+    model = OpenAICompatibleModel(base_url="https://x/v1", api_key="k", model="m",
+                                  client=Client())
+    asyncio.run(_collect(model.complete(_text_request())))
+    assert captured["stream"] is True
+    assert captured["stream_options"] == {"include_usage": True}
+
+
+def test_streaming_final_usage_chunk_reaches_loop_result():
+    from loom.harness import simple_agent
+
+    @tool(side_effect="read")
+    async def lookup(value: str) -> str:
+        """Look up a value."""
+        return value
+
+    model = OpenAICompatibleModel(
+        base_url="https://x/v1", api_key="k", model="m",
+        client=_stream_client([
+            _tool_call_chunks('{"value": "ok"}') + [
+                {"choices": [], "usage": {"prompt_tokens": 10, "completion_tokens": 3}},
+            ],
+            [{"choices": [{"delta": {"content": "done"}}]},
+             {"choices": [], "usage": {"prompt_tokens": 20, "completion_tokens": 5}}],
+        ]),
+    )
+    agent = simple_agent(model=model, tools=[lookup], budget=Budget(steps=6))
+    result = asyncio.run(agent.run("look it up"))
+    assert result.stop_reason is None
+    assert result.output == "done"
+    assert result.usage.input_tokens == 30
+    assert result.usage.output_tokens == 8
