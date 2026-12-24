@@ -45,6 +45,7 @@ packages = ["src/loom"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+extend-exclude = ["bench/adapters"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
