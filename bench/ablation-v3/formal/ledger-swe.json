@@ -1,0 +1,48 @@
+{
+  "benchmark": "swe-bench-verified",
+  "lane": "C",
+  "model": "gpt-5.6-sol",
+  "configs": [
+    "coding",
+    "coding_minus_planning",
+    "coding_plus_filesystem"
+  ],
+  "rows_total": 90,
+  "rows_expected": 90,
+  "tokens_in": 10494803,
+  "tokens_out": 335373,
+  "tokens_total": 10830176,
+  "token_cap": null,
+  "token_cap_note": "cancelled by user 2026-12-22; accounting kept",
+  "usd_spent_grading": 0.0,
+  "usd_spent_model": null,
+  "usd_model_note": "sub2api unit price unknown; tokens are the controllable accounting, no USD figure fabricated",
+  "usd_cap": 300,
+  "per_config": {
+    "coding": {
+      "rows": 30,
+      "patch_nonempty": 28,
+      "apply_ok": 27,
+      "tokens_in": 3671388,
+      "tokens_out": 107169,
+      "wall_s": 4200.4
+    },
+    "coding_minus_planning": {
+      "rows": 30,
+      "patch_nonempty": 29,
+      "apply_ok": 29,
+      "tokens_in": 2746898,
+      "tokens_out": 109073,
+      "wall_s": 3772.4
+    },
+    "coding_plus_filesystem": {
+      "rows": 30,
+      "patch_nonempty": 28,
+      "apply_ok": 26,
+      "tokens_in": 4076517,
+      "tokens_out": 119131,
+      "wall_s": 5091.8
+    }
+  },
+  "updated_at": "2026-12-22T18:34:19+0800"
+}

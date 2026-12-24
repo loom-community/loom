@@ -1,0 +1,62 @@
+{
+  "smoke": "swe-adapter-offline",
+  "model": "ScriptedModel (zero cost, no network)",
+  "configs": [
+    {
+      "config": "coding",
+      "tools": [
+        "read_artifact",
+        "run_command",
+        "update_step",
+        "write_file",
+        "write_plan"
+      ],
+      "approvals": 2,
+      "output": "Fixed add() to use +.",
+      "patch_lines": 8,
+      "memory_written_outside_repo": false
+    },
+    {
+      "config": "coding_minus_planning",
+      "tools": [
+        "read_artifact",
+        "run_command",
+        "write_file"
+      ],
+      "approvals": 2,
+      "output": "Fixed add() to use +.",
+      "patch_lines": 8,
+      "memory_written_outside_repo": false
+    },
+    {
+      "config": "coding_plus_filesystem",
+      "tools": [
+        "read_artifact",
+        "read_memory",
+        "run_command",
+        "update_step",
+        "write_file",
+        "write_memory",
+        "write_plan"
+      ],
+      "approvals": 3,
+      "output": "Fixed add() to use +.",
+      "patch_lines": 8,
+      "memory_written_outside_repo": true
+    }
+  ],
+  "shell_tools_match_coding_agent": true,
+  "remote_tool_override_keeps_later_duplicate": true,
+  "predictions_valid": true,
+  "mutation_rejected": {
+    "missing_key": true,
+    "extra_gold_key": true,
+    "duplicate_id": true,
+    "unknown_id": true,
+    "null_patch": true,
+    "non_diff_patch": true,
+    "truncated_hunk": true,
+    "missing_instance": true
+  },
+  "all_pass": true
+}

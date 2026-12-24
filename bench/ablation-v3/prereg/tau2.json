@@ -1,0 +1,80 @@
+{
+  "benchmark": "tau2",
+  "seed": 20261222,
+  "upstream": "sierra-research/tau2-bench",
+  "upstream_pin_recommended": "v1.0.1 (fc0055dc4e0a316c3f83133267fbd6faaa770992)",
+  "universe_sizes": {
+    "retail": 114,
+    "airline": 50
+  },
+  "sample_sizes": {
+    "retail": 30,
+    "airline": 20
+  },
+  "algorithm": "random.Random(seed); sequential rng.sample per domain in order retail,airline; selected sorted by universe order",
+  "tasks": {
+    "retail": [
+      "5",
+      "11",
+      "12",
+      "15",
+      "19",
+      "20",
+      "21",
+      "22",
+      "24",
+      "27",
+      "29",
+      "43",
+      "49",
+      "54",
+      "61",
+      "63",
+      "66",
+      "69",
+      "77",
+      "78",
+      "82",
+      "84",
+      "89",
+      "94",
+      "97",
+      "101",
+      "102",
+      "108",
+      "110",
+      "111"
+    ],
+    "airline": [
+      "0",
+      "1",
+      "2",
+      "4",
+      "5",
+      "6",
+      "7",
+      "13",
+      "17",
+      "20",
+      "30",
+      "32",
+      "34",
+      "36",
+      "38",
+      "40",
+      "41",
+      "46",
+      "48",
+      "49"
+    ]
+  },
+  "configs": [
+    "simple",
+    "planning",
+    "deep"
+  ],
+  "trials_per_task": 3,
+  "agent_model": "gpt-5.6-sol (sub2api)",
+  "user_sim_model": "gpt-5.6-sol (sub2api, same endpoint)",
+  "nl_judge_model": "upstream-hardcoded in v1.0.1: gpt-4.1-2025-04-14; if endpoint cannot serve it, repoint to gpt-5.6-sol and record deviation (scores then not leaderboard-comparable)"
+}

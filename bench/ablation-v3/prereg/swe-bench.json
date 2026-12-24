@@ -1,0 +1,218 @@
+{
+  "benchmark": "swe-bench-verified",
+  "seed": 20261222,
+  "dataset": "princeton-nlp/SWE-bench_Verified",
+  "split": "test",
+  "universe_size": 500,
+  "sample_size": 30,
+  "metadata_source": "local meta file meta.jsonl (fetched via datasets-server API)",
+  "metadata_fields_kept": [
+    "instance_id",
+    "repo",
+    "difficulty"
+  ],
+  "gold_fields_discarded": [
+    "patch",
+    "test_patch",
+    "problem_statement",
+    "hints_text",
+    "FAIL_TO_PASS",
+    "PASS_TO_PASS"
+  ],
+  "algorithm": "fixed difficulty quotas {<15 min fix:10, 15 min - 1 hour:13, 1-4 hours:6, >4 hours:1} (hard oversampled a priori); within each difficulty, repo allocation proportional by largest remainder (ties by repo name); within each (difficulty, repo) cell sorted by instance_id then random.Random(20261222).sample, strata processed in quota order, repos in name order",
+  "population_difficulty": {
+    "15 min - 1 hour": 261,
+    "1-4 hours": 42,
+    "<15 min fix": 194,
+    ">4 hours": 3
+  },
+  "population_repo": {
+    "django/django": 231,
+    "sympy/sympy": 75,
+    "sphinx-doc/sphinx": 44,
+    "matplotlib/matplotlib": 34,
+    "scikit-learn/scikit-learn": 32,
+    "astropy/astropy": 22,
+    "pydata/xarray": 22,
+    "pytest-dev/pytest": 19,
+    "pylint-dev/pylint": 10,
+    "psf/requests": 8,
+    "mwaskom/seaborn": 2,
+    "pallets/flask": 1
+  },
+  "sample_difficulty": {
+    "<15 min fix": 10,
+    "15 min - 1 hour": 13,
+    "1-4 hours": 6,
+    ">4 hours": 1
+  },
+  "sample_repo": {
+    "django/django": 14,
+    "sympy/sympy": 4,
+    "sphinx-doc/sphinx": 3,
+    "matplotlib/matplotlib": 2,
+    "scikit-learn/scikit-learn": 2,
+    "astropy/astropy": 2,
+    "pydata/xarray": 2,
+    "pytest-dev/pytest": 1
+  },
+  "configs": [
+    "coding",
+    "coding_minus_planning",
+    "coding_plus_filesystem"
+  ],
+  "trials_per_task": 1,
+  "no_swap_rule": "frozen before generation; no post-hoc replacement",
+  "tasks": [
+    {
+      "instance_id": "django__django-15127",
+      "repo": "django/django",
+      "difficulty": "<15 min fix"
+    },
+    {
+      "instance_id": "django__django-12276",
+      "repo": "django/django",
+      "difficulty": "<15 min fix"
+    },
+    {
+      "instance_id": "django__django-11299",
+      "repo": "django/django",
+      "difficulty": "<15 min fix"
+    },
+    {
+      "instance_id": "django__django-15368",
+      "repo": "django/django",
+      "difficulty": "<15 min fix"
+    },
+    {
+      "instance_id": "django__django-12419",
+      "repo": "django/django",
+      "difficulty": "<15 min fix"
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-24570",
+      "repo": "matplotlib/matplotlib",
+      "difficulty": "<15 min fix"
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5809",
+      "repo": "pytest-dev/pytest",
+      "difficulty": "<15 min fix"
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-14983",
+      "repo": "scikit-learn/scikit-learn",
+      "difficulty": "<15 min fix"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8621",
+      "repo": "sphinx-doc/sphinx",
+      "difficulty": "<15 min fix"
+    },
+    {
+      "instance_id": "sympy__sympy-13480",
+      "repo": "sympy/sympy",
+      "difficulty": "<15 min fix"
+    },
+    {
+      "instance_id": "astropy__astropy-8707",
+      "repo": "astropy/astropy",
+      "difficulty": "15 min - 1 hour"
+    },
+    {
+      "instance_id": "django__django-15375",
+      "repo": "django/django",
+      "difficulty": "15 min - 1 hour"
+    },
+    {
+      "instance_id": "django__django-11999",
+      "repo": "django/django",
+      "difficulty": "15 min - 1 hour"
+    },
+    {
+      "instance_id": "django__django-13343",
+      "repo": "django/django",
+      "difficulty": "15 min - 1 hour"
+    },
+    {
+      "instance_id": "django__django-16527",
+      "repo": "django/django",
+      "difficulty": "15 min - 1 hour"
+    },
+    {
+      "instance_id": "django__django-15037",
+      "repo": "django/django",
+      "difficulty": "15 min - 1 hour"
+    },
+    {
+      "instance_id": "django__django-16256",
+      "repo": "django/django",
+      "difficulty": "15 min - 1 hour"
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-22871",
+      "repo": "matplotlib/matplotlib",
+      "difficulty": "15 min - 1 hour"
+    },
+    {
+      "instance_id": "pydata__xarray-6744",
+      "repo": "pydata/xarray",
+      "difficulty": "15 min - 1 hour"
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-26194",
+      "repo": "scikit-learn/scikit-learn",
+      "difficulty": "15 min - 1 hour"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8035",
+      "repo": "sphinx-doc/sphinx",
+      "difficulty": "15 min - 1 hour"
+    },
+    {
+      "instance_id": "sympy__sympy-13615",
+      "repo": "sympy/sympy",
+      "difficulty": "15 min - 1 hour"
+    },
+    {
+      "instance_id": "sympy__sympy-13031",
+      "repo": "sympy/sympy",
+      "difficulty": "15 min - 1 hour"
+    },
+    {
+      "instance_id": "astropy__astropy-13579",
+      "repo": "astropy/astropy",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "django__django-11885",
+      "repo": "django/django",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "django__django-13212",
+      "repo": "django/django",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "django__django-16263",
+      "repo": "django/django",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8548",
+      "repo": "sphinx-doc/sphinx",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "sympy__sympy-12489",
+      "repo": "sympy/sympy",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "pydata__xarray-6992",
+      "repo": "pydata/xarray",
+      "difficulty": ">4 hours"
+    }
+  ]
+}

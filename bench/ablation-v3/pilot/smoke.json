@@ -1,0 +1,67 @@
+{
+  "offline": {
+    "fs_injection": {
+      "output": "Mochi",
+      "system_has_memory": true,
+      "tools": [
+        "read_memory",
+        "write_memory",
+        "read_artifact"
+      ]
+    },
+    "summarization_seeded": {
+      "compaction_events": [
+        {
+          "seq": 0,
+          "kind": "history_compacted",
+          "removed": 54,
+          "kept": 8,
+          "summary_hash": "2ef6430556192c0984d1155b611cbbf94caa7d31ea351b7e520e960b1d62c583"
+        }
+      ],
+      "sent_messages": 8,
+      "summary_placeholder": [
+        "[loom:summary deterministic-offline] 54 messages sha256:5bfd8e34125d [offloaded_history key=history-1; use read_offloade"
+      ],
+      "tools": [
+        "read_offloaded_history",
+        "read_artifact"
+      ]
+    },
+    "summarization_stuffed": {
+      "compaction_events": [],
+      "sent_messages": 1,
+      "sent_chars": 200020
+    },
+    "disk_cap": {
+      "write_460k": "ValueError: memory exceeds max_bytes=64000"
+    },
+    "bm25_top1_for_mochi_cat": [
+      0
+    ],
+    "f1_exact": 1.0,
+    "f1_wrong": 0.0
+  },
+  "online": {
+    "usage_probe": {
+      "text": "pong",
+      "tokens_in": 13,
+      "tokens_out": 5
+    },
+    "judge_mutation": {
+      "correct_answer": {
+        "ok": true,
+        "raw": "yes",
+        "tokens_in": 143,
+        "tokens_out": 5
+      },
+      "wrong_answer": {
+        "ok": false,
+        "raw": "no",
+        "tokens_in": 142,
+        "tokens_out": 5
+      }
+    },
+    "online_tokens": 313
+  }
+}
