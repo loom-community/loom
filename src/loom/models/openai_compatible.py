@@ -6,7 +6,17 @@ from typing import Any
 
 from openai import AsyncOpenAI
 
+from loom.core.errors import InvalidToolArguments
 from loom.core.model import ModelEvent, ModelRequest
+
+
+def _tool_arguments(tool_name: str | None, raw: Any) -> Any:
+    if not isinstance(raw, str):
+        return raw
+    try:
+        return json.loads(raw or "{}")
+    except json.JSONDecodeError as exc:
+        raise InvalidToolArguments(tool_name or "", str(exc)) from exc
 
 
 class OpenAICompatibleModel:
@@ -56,38 +66,46 @@ class OpenAICompatibleModel:
         elif getattr(self, "stream", True):
             client = self.client or AsyncOpenAI(api_key=self.api_key, base_url=self.base_url,
                                                 default_headers={"User-Agent": self.user_agent})
-            calls: dict[int, dict[str, Any]] = {}
-            usage_data = {"input_tokens": 0, "output_tokens": 0, "cost": 0.0}
-            stream = await client.chat.completions.create(stream=True, **kwargs)
-            async for chunk in stream:
-                data = chunk.model_dump() if hasattr(chunk, "model_dump") else chunk
-                usage = data.get("usage") or {}
-                if usage:
-                    usage_data = {"input_tokens": usage.get("prompt_tokens", 0),
-                                  "output_tokens": usage.get("completion_tokens", 0),
-                                  "cost": usage.get("cost", 0.0)}
-                delta = ((data.get("choices") or [{}])[0].get("delta") or {})
-                if delta.get("content"):
-                    yield ModelEvent(kind="text", text=delta["content"])
-                for raw in delta.get("tool_calls") or []:
-                    slot = calls.setdefault(raw.get("index", 0), {"id": None, "name": "", "arguments": ""})
-                    if raw.get("id"): slot["id"] = raw["id"]
-                    fn = raw.get("function") or {}
-                    slot["name"] += fn.get("name") or ""
-                    slot["arguments"] += fn.get("arguments") or ""
-            first = True
-            for slot in calls.values():
-                yield ModelEvent(kind="tool_call", tool_name=slot["name"],
-                                 tool_args=json.loads(slot["arguments"] or "{}"),
-                                 call_id=slot["id"], **(usage_data if first else {}))
-                first = False
-            if first and any(usage_data.values()):
-                yield ModelEvent(kind="usage", **usage_data)
-            return
+            try:
+                calls: dict[int, dict[str, Any]] = {}
+                usage_data = {"input_tokens": 0, "output_tokens": 0, "cost": 0.0}
+                stream = await client.chat.completions.create(stream=True, **kwargs)
+                async for chunk in stream:
+                    data = chunk.model_dump() if hasattr(chunk, "model_dump") else chunk
+                    usage = data.get("usage") or {}
+                    if usage:
+                        usage_data = {"input_tokens": usage.get("prompt_tokens", 0),
+                                      "output_tokens": usage.get("completion_tokens", 0),
+                                      "cost": usage.get("cost", 0.0)}
+                    delta = ((data.get("choices") or [{}])[0].get("delta") or {})
+                    if delta.get("content"):
+                        yield ModelEvent(kind="text", text=delta["content"])
+                    for raw in delta.get("tool_calls") or []:
+                        slot = calls.setdefault(raw.get("index", 0), {"id": None, "name": "", "arguments": ""})
+                        if raw.get("id"): slot["id"] = raw["id"]
+                        fn = raw.get("function") or {}
+                        slot["name"] += fn.get("name") or ""
+                        slot["arguments"] += fn.get("arguments") or ""
+                first = True
+                for slot in calls.values():
+                    yield ModelEvent(kind="tool_call", tool_name=slot["name"],
+                                     tool_args=_tool_arguments(slot["name"], slot["arguments"]),
+                                     call_id=slot["id"], **(usage_data if first else {}))
+                    first = False
+                if first and any(usage_data.values()):
+                    yield ModelEvent(kind="usage", **usage_data)
+                return
+            finally:
+                if self.client is None:
+                    await client.close()
         else:
             client = self.client or AsyncOpenAI(api_key=self.api_key, base_url=self.base_url,
                                                 default_headers={"User-Agent": self.user_agent})
-            response = await client.chat.completions.create(**kwargs)
+            try:
+                response = await client.chat.completions.create(**kwargs)
+            finally:
+                if self.client is None:
+                    await client.close()
         if hasattr(response, "model_dump"):
             response = response.model_dump()
         usage = response.get("usage") or {}
@@ -98,9 +116,7 @@ class OpenAICompatibleModel:
         for raw_call in message.get("tool_calls") or []:
             call = raw_call if isinstance(raw_call, dict) else raw_call.model_dump()
             function = call.get("function") or {}
-            arguments = function.get("arguments", {})
-            if isinstance(arguments, str):
-                arguments = json.loads(arguments)
+            arguments = _tool_arguments(function.get("name"), function.get("arguments", {}))
             yield ModelEvent(kind="tool_call", tool_name=function.get("name"), tool_args=arguments,
                              call_id=call.get("id"),
                              **(usage_data if first else {}))
