@@ -2,6 +2,13 @@
 
 All notable changes to LOOM are documented here.
 
+## Unreleased
+- Fix `MCPClient.connect()` raising `RecursionError` when a stdio MCP
+  server cannot start (e.g. missing script): the reconnect path no longer
+  re-initializes recursively, and startup failures now raise `MCPError`
+  with the command/script path and exit reason. Normal connect and
+  reconnect behavior is unchanged.
+
 ## 0.0.11 — 2026-12-24
 - Downstream-migration capabilities (all default-off or additive; 0.0.10
   behavior unchanged): the OpenAI-compatible streaming branch now requests
