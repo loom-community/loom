@@ -190,7 +190,8 @@ class AgentLoop:
     def __init__(self, model: Model, registry: ToolRegistry, *, policy: Policy | None = None,
                  ledger: UsageLedger | None = None, context: RunContext | None = None,
                  middleware: MiddlewareStack | None = None, journal: CoreJournal | None = None,
-                 output_validator=None, output_retries: int = 2, prepare=None):
+                 output_validator=None, output_retries: int = 2, prepare=None,
+                 continue_on_tool_error: bool = False):
         self.model, self.registry = model, registry
         self.policy, self.ledger = policy or Policy(), ledger or UsageLedger(__import__('loom').Budget()),
         self.context, self.middleware = context or RunContext(), middleware or MiddlewareStack()
@@ -198,6 +199,7 @@ class AgentLoop:
         self.output_validator = output_validator
         self.output_retries = output_retries
         self.prepare = prepare
+        self.continue_on_tool_error = continue_on_tool_error
         self.messages: list[dict[str, Any]] = []
         if "read_artifact" not in {t.name for t in self.registry._tools.values()}:
             from .tools import Tool
@@ -550,11 +552,19 @@ class AgentLoop:
                 if isinstance(exc, BudgetExceeded):
                     raise
                 self.journal.append("tool_failure", call_id=call_id, name=item.name, message=str(exc))
-                raise ToolFailed(item.name, str(exc)) from exc
+                if not self.continue_on_tool_error:
+                    raise ToolFailed(item.name, str(exc)) from exc
+                envelope = json.dumps({"ok": False, "tool": item.name, "error": str(exc)},
+                                      ensure_ascii=False)
+                self.journal.outcome(call_id, envelope)
+                self.context.emit("tool", "completed", name=item.name,
+                                  result=self.context.distill(envelope), raw_result=envelope)
+                return envelope
             else:
                 result = self.context.offload(result)
                 self.journal.outcome(call_id, result)
-                self.context.emit("tool", "completed", name=item.name, result=self.context.distill(result))
+                self.context.emit("tool", "completed", name=item.name,
+                                  result=self.context.distill(result), raw_result=result)
                 return result
             finally:
                 self.ledger.finish_tool(item.name)

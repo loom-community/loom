@@ -108,6 +108,7 @@ def _make_agent(
     journal: CoreJournal | None = None,
     ledger: UsageLedger | None = None,
     paradigm: str,
+    prepare=None,
 ) -> ParadigmAgent:
     selected = policy if isinstance(policy, Policy) else Policy(policy)
     shared_journal = journal or CoreJournal()
@@ -118,7 +119,7 @@ def _make_agent(
         selected_tools.extend(getattr(item, "tools", ()))
     loop = AgentLoop(
         model, ToolRegistry(selected_tools), policy=selected, ledger=shared_ledger,
-        middleware=stack, journal=shared_journal,
+        middleware=stack, journal=shared_journal, prepare=prepare,
     )
     return ParadigmAgent(loop, paradigm, max_steps)
 
@@ -173,7 +174,7 @@ class _JournalMiddleware:
 
 
 def react_agent(*, model, tools=(), budget=None, policy=PolicyMode.DEFAULT,
-                middleware=(), max_steps: int | None = 10):
+                middleware=(), max_steps: int | None = 10, prepare=None):
     """Build a ReAct agent with explicit thought/action/observation journaling.
 
     ``simple_agent`` is an implicit loop with no extra trajectory contract;
@@ -182,7 +183,7 @@ def react_agent(*, model, tools=(), budget=None, policy=PolicyMode.DEFAULT,
     journal = CoreJournal()
     agent = _make_agent(model, tools, budget=budget, max_steps=max_steps,
                         policy=policy, middleware=[_ReactJournalMiddleware(journal), *middleware], journal=journal,
-                        paradigm="react")
+                        paradigm="react", prepare=prepare)
     return agent
 
 
@@ -492,7 +493,7 @@ def plan_execute_agent(*, model, tools=(), budget=None, policy=PolicyMode.DEFAUL
                        middleware=(), planner: Planner | None = None,
                        approve_plan: Callable[[Plan], Any] | None = None,
                        max_replans: int = 1, replanner: Replanner | None = None,
-                       approve_replan: Callable[[Plan], Any] | None = None):
+                       approve_replan: Callable[[Plan], Any] | None = None, prepare=None):
     """Build a governed plan-then-execute preset.
 
     ``planner`` is injectable for deterministic plans; when omitted, one
@@ -508,7 +509,7 @@ def plan_execute_agent(*, model, tools=(), budget=None, policy=PolicyMode.DEFAUL
     planning = PlanningMiddleware(journal=journal)
     agent = _make_agent(model, tools, budget=budget, max_steps=None,
                         policy=policy, middleware=[planning, *middleware],
-                        journal=journal, paradigm="plan_execute")
+                        journal=journal, paradigm="plan_execute", prepare=prepare)
     return PlanExecuteAgent(loop=agent.loop, paradigm=agent.paradigm, max_steps=None,
                             planning=planning, planner=planner, approve_plan=approve_plan,
                             max_replans=max_replans, replanner=replanner,
@@ -623,7 +624,7 @@ def _evaluation(value: Any) -> tuple[bool, str]:
 
 
 def reflexion_agent(*, model, tools=(), budget=None, policy=PolicyMode.DEFAULT,
-                    middleware=(), evaluator=None, max_retries: int = 2):
+                    middleware=(), evaluator=None, max_retries: int = 2, prepare=None):
     """Build an execute-evaluate-reflect-retry agent with shared governance.
 
     ``evaluator(task, output)`` returns ``(passed, reason)`` (or a boolean).
@@ -636,7 +637,7 @@ def reflexion_agent(*, model, tools=(), budget=None, policy=PolicyMode.DEFAULT,
     journal = CoreJournal()
     agent = _make_agent(model, tools, budget=budget, max_steps=None,
                         policy=policy, middleware=[_JournalMiddleware(journal), *middleware],
-                        journal=journal, paradigm="reflexion")
+                        journal=journal, paradigm="reflexion", prepare=prepare)
     return ReflexionAgent(agent.loop, agent.paradigm, None, evaluator, max_retries)
 
 
@@ -733,7 +734,7 @@ class DebateAgent(ParadigmAgent):
 
 def debate_agent(*, model, tools=(), budget=None, policy=PolicyMode.DEFAULT,
                  middleware=(), perspectives=("pro", "con"), judge=None,
-                 max_rounds: int = 2):
+                 max_rounds: int = 2, prepare=None):
     """Build a multi-perspective debate with a bounded host verdict.
 
     Each perspective is a governed model turn; ``judge`` receives the task
@@ -749,7 +750,7 @@ def debate_agent(*, model, tools=(), budget=None, policy=PolicyMode.DEFAULT,
     journal = CoreJournal()
     agent = _make_agent(model, tools, budget=budget, max_steps=None,
                         policy=policy, middleware=[_JournalMiddleware(journal), *middleware],
-                        journal=journal, paradigm="debate")
+                        journal=journal, paradigm="debate", prepare=prepare)
     return DebateAgent(agent.loop, agent.paradigm, None, tuple(perspectives), judge, max_rounds)
 
 
