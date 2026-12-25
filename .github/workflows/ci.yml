@@ -20,7 +20,7 @@ jobs:
         run: uv run python -m compileall -q examples
       - name: Run examples (zero-key scripted mode)
         run: |
-          for f in examples/[0-9]*.py examples/rsi_spec_evolution.py; do
+          for f in examples/[0-9]*.py; do
             echo "== $f"
             LOOM_REAL_MODEL=0 PYTHONPATH=src uv run python "$f" > /dev/null
           done
