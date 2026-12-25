@@ -173,7 +173,7 @@ result = await team.run("answer X")
 
 The bilingual documentation is published at [LOOM documentation](https://loom-community.github.io/docs/). Start with the [English quickstart](https://loom-community.github.io/docs/quickstart/) or [中文快速开始](https://loom-community.github.io/docs/zh/quickstart/).
 
-Current release: `loom-runtime` 0.0.11. Benchmark reports are [external harness results](bench/EXTERNAL-RESULTS.md) and [adversarial governance results](bench/ADVERSARIAL-RESULTS.md).
+Current release: `loom-runtime` 0.0.12. Benchmark reports are [external harness results](bench/EXTERNAL-RESULTS.md) and [adversarial governance results](bench/ADVERSARIAL-RESULTS.md).
 
 ## Ecosystem
 

@@ -2,12 +2,20 @@
 
 All notable changes to LOOM are documented here.
 
-## Unreleased
+## 0.0.12 — 2026-12-25
 - Fix `MCPClient.connect()` raising `RecursionError` when a stdio MCP
   server cannot start (e.g. missing script): the reconnect path no longer
   re-initializes recursively, and startup failures now raise `MCPError`
   with the command/script path and exit reason. Normal connect and
   reconnect behavior is unchanged.
+- Add `loom.extensions.multiagent`: four governed team shapes over the same
+  core loop — `supervisor_team` (orchestrator-workers via `delegate_<worker>`
+  tools), `handoff_team` (swarm-style peer routing via `transfer_to_<peer>`),
+  `pipeline_team` (sequential stages), and `parallel_team` (concurrent
+  fan-out with a reducer or judge agent). Every team shares one hard-budget
+  ledger (worker usage reconciled exactly once) and one append-only journal;
+  workers are read-only by default and write tools stay behind the normal
+  approval pause/resume contract (example 11).
 
 ## 0.0.11 — 2026-12-24
 - Downstream-migration capabilities (all default-off or additive; 0.0.10
