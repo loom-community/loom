@@ -14,8 +14,8 @@
 ## 架构红线（CI 强制）
 
 - `src/loom/core` 总行数 < 3000；运行时依赖只能是 `pydantic>=2.5`、`ddgs>=9.0` + `openai>=1.30`。
-- Core 不 import extensions；RSI 是可选 extension，默认关闭、可删除，
-  候选晋升必须人工审批，绝不自动晋升/自动部署。
+- Core 不 import extensions。RSI 已迁出到独立项目 loom-rsi（依赖 loom-runtime），
+  本仓不再包含 RSI；候选晋升必须人工审批，绝不自动晋升/自动部署。
 - 凭据永不进入 spec/state/journal/代码/日志/提交。
 - 预算参数可选：不传 = 不限额只记账，传了 = 硬门。
 
@@ -28,7 +28,7 @@
   启动打印模式行，绝不打印 key。禁止硬编码任何机器上的 env 文件路径。
 - **新增或修改 example 时必须同步：**
   1. `.github/workflows/ci.yml` 的 examples 实跑步骤——编号示例
-     （`examples/[0-9]*.py`）与 `rsi_spec_evolution.py` 已由循环覆盖，
+     （`examples/[0-9]*.py`）已由循环覆盖，
      新增非编号入口（如完整应用目录 `examples/<name>_agent/`）要显式加进 CI 实跑；
   2. 根 README 的 examples 表格；
   3. docs 仓（loom-community/docs）对应教程页（见下）。

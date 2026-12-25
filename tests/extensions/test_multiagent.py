@@ -300,12 +300,10 @@ async def test_handoff_transfer_tools_exclude_self():
 
 def test_entrypoint_discovery_registers_catalog_team():
     registry = ExtensionRegistry(catalog={
-        "rsi": {"permissions": ("workflow.read", "archive.write"),
-                "scope": ("workflow.evaluate", "archive.write")},
         "multiagent": {"permissions": ("agent.delegate",), "scope": ("agent.delegate",)},
     })
     found = {extension.name: extension for extension in registry.discover()}
-    assert "multiagent" in found and "rsi" in found
+    assert "multiagent" in found
     assert found["multiagent"].kind == "team"
     assert found["multiagent"].trust is TrustLevel.CATALOG
     assert found["multiagent"].value.supervisor_team is supervisor_team
