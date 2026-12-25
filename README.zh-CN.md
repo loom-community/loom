@@ -88,6 +88,16 @@ Examples 是可执行规格，先于框架实现编写：
 - `examples/01_hello_agent.py` — 极小核心、Tool 契约、预算终止。
 - `examples/02_approval_agent.py` — 确定性的写工具审批：停驻、批准、续跑；拒绝后改道。
 - `examples/03_research_workflow.py` — Builder 编排：并行汇聚、gate 重试、人工确认；JSON spec 同 hash。
+- `examples/11_multiagent_team.py` — 零 key 多智能体团队：supervisor 委派、对等 handoff、顺序流水线、并行汇聚，共享预算与 journal。
+
+### 多智能体团队（extension）
+
+`loom.extensions.multiagent` 在不改动 core 的前提下提供四种受治理团队形态：
+`supervisor_team`（orchestrator-workers，经 `delegate_<worker>` 工具委派）、
+`handoff_team`（swarm 式对等路由，经 `transfer_to_<peer>`）、
+`pipeline_team`（顺序阶段）、`parallel_team`（并发分工 + reducer/judge 汇聚）。
+每个团队共享一个硬预算账本（worker 用量精确记账一次）和一个 append-only journal；
+worker 默认只读，仅 `supervisor_team(read_only=False)` 可触达写工具，且走正常审批停驻/续跑契约。
 
 ## 文档
 
