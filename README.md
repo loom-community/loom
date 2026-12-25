@@ -125,6 +125,7 @@ Examples are executable specifications, written before the framework they exerci
 - `examples/06_studio_roundtrip.py` — completed Studio import, edit, export, and independent execution round trip.
 - `examples/07_sell_outreach.py` — thin entry for the sell outreach agent (targeted source discovery and draft preparation).
 - `examples/09_harness_extensions.py` — zero-key harness mounting of MCP and Skills extensions with approval and journal evidence.
+- `examples/11_multiagent_team.py` — zero-key multi-agent teams: supervisor delegation, peer handoff, sequential pipeline, and parallel fan-in with a shared budget and journal.
 - `examples/deep_research_agent/` — completed deep-research demo with a local knowledge fixture.
 - `examples/medical_assistant/` — completed medical-assistant demo using a local knowledge base and safety boundaries.
 - `examples/sell_outreach_agent/` — targeted source discovery and KOL/product intelligence with compliance-gated draft preparation; zero-key fixture mode, optional ddgs search, official API adapter protocol.
@@ -143,6 +144,30 @@ agent = simple_agent(model=ScriptedModel([...]), extensions=[extension])
 External extensions are treated as untrusted and approval-gated. MCP description hashes and Skill content/script pins are checked before execution; a changed pin requires fresh approval. Skills disclose their body only when called, and scripts continue through the configured sandbox.
 - `examples/deep_research_agent/` — completed deep-research demo with a local knowledge fixture.
 - `examples/medical_assistant/` — completed medical-assistant demo using a local knowledge base and safety boundaries.
+
+### Multi-agent teams (extension)
+
+`loom.extensions.multiagent` adds four governed team shapes over the same
+core loop, without changing core: `supervisor_team` (orchestrator-workers via
+`delegate_<worker>` tools), `handoff_team` (swarm-style peer routing via
+`transfer_to_<peer>`), `pipeline_team` (sequential stages), and `parallel_team`
+(concurrent fan-out with a reducer or judge agent). Every team shares one
+hard-budget ledger (worker usage reconciled exactly once) and one append-only
+journal. Workers are read-only by default; only `supervisor_team(read_only=False)`
+reaches write tools, gated by the normal approval pause/resume contract.
+
+```python
+from loom import Budget, ScriptedModel
+from loom.extensions.multiagent import AgentSpec, supervisor_team
+
+researcher = AgentSpec(name="researcher", model=ScriptedModel(["findings"]))
+lead = AgentSpec(name="lead", model=ScriptedModel([
+    {"tool_call": {"name": "delegate_researcher", "arguments": {"task": "look up X"}}},
+    "synthesis",
+]))
+team = supervisor_team(supervisor=lead, workers=[researcher], budget=Budget(steps=12))
+result = await team.run("answer X")
+```
 
 ## Documentation
 
