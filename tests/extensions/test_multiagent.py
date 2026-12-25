@@ -8,6 +8,7 @@ import pytest
 from loom import Budget, ScriptedModel, tool
 from loom.core.loop import DeferredToolRequests
 from loom.core.model import ModelEvent
+from loom.core.policy import PolicyMode
 from loom.extensions import ExtensionRegistry, TrustLevel
 from loom.extensions.multiagent import (
     AgentSpec,
@@ -225,3 +226,86 @@ def test_team_rejects_duplicate_and_empty_workers():
         pipeline_team(workers=[])
     with pytest.raises(ValueError):
         pipeline_team(workers=[worker, _spec("same", ["y"])])
+
+
+async def test_supervisor_max_delegations_is_a_hard_cap():
+    worker = _spec("researcher", ["first", "second"])
+    supervisor = _spec("lead", [
+        ModelEvent(kind="tool_call", tool_name="delegate_researcher", tool_args={"task": "one"}),
+        ModelEvent(kind="tool_call", tool_name="delegate_researcher", tool_args={"task": "two"}),
+        "done",
+    ])
+    team = supervisor_team(supervisor=supervisor, workers=[worker], max_delegations=1)
+    result = await team.run("delegate twice")
+    assert result.stop_reason is not None
+    assert result.stop_reason.code == "tool_calls_exceeded"
+    assert len(result.workers) == 1
+
+
+async def test_worker_exhaustion_stops_pipeline_before_next_stage():
+    empty = _spec("drafter", [])
+    editor = _spec("editor", ["should not run"])
+    team = pipeline_team(workers=[empty, editor])
+    result = await team.run("write")
+    assert result.stop_reason is not None
+    assert result.stop_reason.code == "model_exhausted"
+    assert [item["name"] for item in result.workers] == ["drafter"]
+    assert editor.model.calls == []
+
+
+async def test_explore_policy_denies_supervisor_write_tools():
+    @tool(side_effect="write")
+    def write_file(content: str) -> str:
+        """Write a file."""
+        return "written"
+
+    supervisor = _spec("lead", [
+        ModelEvent(kind="tool_call", tool_name="write_file", tool_args={"content": "x"}),
+        "done",
+    ], tools=(write_file,))
+    team = supervisor_team(supervisor=supervisor, workers=[_spec("w", ["ok"])],
+                           policy=PolicyMode.EXPLORE)
+    result = await team.run("write")
+    assert result.stop_reason is not None
+    assert result.stop_reason.code == "policy_denied"
+
+
+async def test_parallel_worker_failure_keeps_partial_outputs():
+    broken = _spec("broken", [ModelEvent(kind="tool_call", tool_name="missing_tool", tool_args={})])
+    healthy = _spec("healthy", ["healthy view"])
+    team = parallel_team(workers=[broken, healthy])
+    result = await team.run("compare")
+    assert result.stop_reason is not None
+    assert result.stop_reason.code == "worker_failed"
+    assert "healthy view" in result.output
+    assert {item["name"]: item["status"] for item in result.workers} == {
+        "broken": "error", "healthy": "success"}
+
+
+def test_handoff_rejects_unknown_entry_and_hides_self_transfer():
+    triage = _spec("triage", ["ok"])
+    with pytest.raises(ValueError):
+        handoff_team(workers=[triage], entry="nope")
+
+
+async def test_handoff_transfer_tools_exclude_self():
+    triage = _spec("triage", ["answer directly"])
+    specialist = _spec("specialist", ["unused"])
+    team = handoff_team(workers=[triage, specialist])
+    await team.run("question")
+    offered = {schema["name"] for schema in triage.model.calls[0].tools}
+    assert "transfer_to_specialist" in offered
+    assert "transfer_to_triage" not in offered
+
+
+def test_entrypoint_discovery_registers_catalog_team():
+    registry = ExtensionRegistry(catalog={
+        "rsi": {"permissions": ("workflow.read", "archive.write"),
+                "scope": ("workflow.evaluate", "archive.write")},
+        "multiagent": {"permissions": ("agent.delegate",), "scope": ("agent.delegate",)},
+    })
+    found = {extension.name: extension for extension in registry.discover()}
+    assert "multiagent" in found and "rsi" in found
+    assert found["multiagent"].kind == "team"
+    assert found["multiagent"].trust is TrustLevel.CATALOG
+    assert found["multiagent"].value.supervisor_team is supervisor_team

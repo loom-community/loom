@@ -34,20 +34,22 @@ async def main() -> None:
     print_model_mode(make_model(["mode probe"]))
 
     researcher = AgentSpec(
-        name="researcher", instructions="You research facts with the lookup tool.",
+        name="researcher",
+        instructions="Call the lookup tool exactly once, then answer in one sentence based on its result. Do not call lookup more than once.",
         model=make_model([
             ModelEvent(kind="tool_call", tool_name="lookup", tool_args={"topic": "budgets"}),
             "Budgets are hard gates; journals are replayable.",
         ]), tools=(lookup,),
     )
     lead = AgentSpec(
-        name="lead", instructions="Delegate research, then synthesize one final answer.",
+        name="lead",
+        instructions="Delegate to researcher exactly once via delegate_researcher, then write one final answer yourself. Do not delegate more than once.",
         model=make_model([
             ModelEvent(kind="tool_call", tool_name="delegate_researcher", tool_args={"task": "How does LOOM govern runs?"}),
             "LOOM governs runs with hard budgets and replayable journals.",
         ]),
     )
-    supervisor = supervisor_team(supervisor=lead, workers=[researcher], budget=Budget(steps=12))
+    supervisor = supervisor_team(supervisor=lead, workers=[researcher], budget=Budget(steps=24))
     result = await supervisor.run("Explain LOOM governance.")
     print("supervisor:", result.output)
     print("supervisor journal:", [event["kind"] for event in supervisor.journal.events])
