@@ -2,7 +2,7 @@
 
 All notable changes to LOOM are documented here.
 
-## Unreleased
+## 0.0.13 — 2026-12-26
 - Add `loom.workflow.governance`: a runtime-enforced self-modification boundary
   (`SpecBoundary`, `MutationPolicy`, `SealedEval`). Any candidate `WorkflowSpec`
   mutation must pass the boundary — static validation, immutable-field rejection,
