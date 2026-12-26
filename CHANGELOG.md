@@ -2,6 +2,16 @@
 
 All notable changes to LOOM are documented here.
 
+## Unreleased
+- Add `loom.workflow.governance`: a runtime-enforced self-modification boundary
+  (`SpecBoundary`, `MutationPolicy`, `SealedEval`). Any candidate `WorkflowSpec`
+  mutation must pass the boundary — static validation, immutable-field rejection,
+  budget reservation before calls, journaled submission, and named-human promotion.
+  Evolution algorithms live outside the runtime and cannot bypass it.
+- RSI evolution engine extracted to the standalone `loom-evolve` package
+  (Apache-2.0, depends on `loom-runtime`); the framework keeps governance mechanism
+  only. Decision record: `docs/design/loom-rsi-three-layer-split-20261225.md`.
+
 ## 0.0.12 — 2026-12-25
 - Fix `MCPClient.connect()` raising `RecursionError` when a stdio MCP
   server cannot start (e.g. missing script): the reconnect path no longer

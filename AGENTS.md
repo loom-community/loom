@@ -14,8 +14,9 @@
 ## 架构红线（CI 强制）
 
 - `src/loom/core` 总行数 < 3000；运行时依赖只能是 `pydantic>=2.5`、`ddgs>=9.0` + `openai>=1.30`。
-- Core 不 import extensions。RSI 已迁出到独立项目 loom-evolve（包 `loom_evolve`，依赖 loom-runtime），
-  本仓不再包含 RSI；候选晋升必须人工审批，绝不自动晋升/自动部署。
+- Core 不 import extensions。RSI 进化引擎已迁出到独立项目 loom-evolve（包 `loom_evolve`，依赖 loom-runtime）；
+  本仓保留治理机制：`loom.workflow.governance` 自修改边界（`SpecBoundary`/`SealedEval`，
+  运行时强制、agent 不可绕过）。候选晋升必须人工审批，绝不自动晋升/自动部署。
 - 凭据永不进入 spec/state/journal/代码/日志/提交。
 - 预算参数可选：不传 = 不限额只记账，传了 = 硬门。
 

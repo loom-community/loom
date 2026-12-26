@@ -26,6 +26,16 @@ from .checkpoint import (
 )
 from .checkpoint import sign_pause_token as sign_pause_token
 from .checkpoint import verify_pause_token as verify_pause_token
+from .governance import (
+                      GateRejected,
+                      MutationPolicy,
+                      SealedEval,
+                      SpecBoundary,
+                      StaticValidation,
+                      StructureLimits,
+                      Submission,
+                      candidate_id,
+)
 from .journal import Journal
 from .nodes import *
 from .registry import Capability, Registry
@@ -45,13 +55,20 @@ __all__ = [
            "ExtensionRef",
            "FieldSpec",
            "FileCheckpointStore",
+           "GateRejected",
            "Journal",
            "MemoryCheckpointStore",
+           "MutationPolicy",
            "Registry",
            "Runner",
+           "SealedEval",
+           "SpecBoundary",
            "SpecMetadata",
            "StateField",
            "StateStore",
+           "StaticValidation",
+           "StructureLimits",
+           "Submission",
            "ValidationIssue",
            "ValidationResult",
            "Workflow",
@@ -60,6 +77,7 @@ __all__ = [
            "agent",
            "branch",
            "build_state",
+           "candidate_id",
            "canonical_dict",
            "canonical_json",
            "checkpoint_store",
