@@ -57,7 +57,8 @@ async def test_coding_command_rejects_path_outside_allowlist(tmp_path):
     result = await pending.resume(pending.pause_token, approve=True)
 
     assert result.output == "done"
-    assert "sandbox-allowed" in agent.loop.messages[-1]["content"]
+    tool_message = next(m for m in reversed(agent.loop.messages) if m["role"] == "tool")
+    assert "sandbox-allowed" in tool_message["content"]
 
 
 @pytest.mark.asyncio
@@ -73,7 +74,8 @@ async def test_coding_command_returns_structured_timeout(tmp_path):
     result = await pending.resume(pending.pause_token, approve=True)
 
     assert result.output == "done"
-    assert "'timed_out': True" in agent.loop.messages[-1]["content"]
+    tool_message = next(m for m in reversed(agent.loop.messages) if m["role"] == "tool")
+    assert "'timed_out': True" in tool_message["content"]
 
 
 def test_presets_have_intentional_middleware_profiles(tmp_path):
