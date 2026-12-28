@@ -30,9 +30,8 @@ The hard part of production agents is not one model call, but everything around 
 | --- | --- |
 | `loom.core` | Async agent loop, typed Tool contract, event stream, Policy gate, Budget ledger, journal/checkpoint, deferred approval, replay/fork, narrow Model protocol. |
 | `loom.workflow` | WorkflowSpec IR, static validation, deterministic Runner, node checkpointing, pause/resume, Builder API and code export. |
-| `loom.workflow.governance` | Runtime-enforced self-modification boundary: `SpecBoundary`, `MutationPolicy`, `SealedEval`. Candidate specs are validated, budget-reserved, journaled, and promoted only by a named human. |
 | `loom.harness` | Ready-made presets (`simple_agent`, `deep_agent`, `coding_agent`, `research_agent`) plus governed paradigms (`react_agent`, `plan_execute_agent`, `reflexion_agent`, `debate_agent`). |
-| `loom.extensions` | MCP client/server, Skills (`SKILL.md`) loading, three-tier trust with hash pinning for external tools, and governed multi-agent teams. *(P1 complete)* |
+| `loom.extensions` | MCP client/server, Skills (`SKILL.md`) loading, three-tier trust with hash pinning for external tools. *(P1 complete)* |
 | Studio | Visual editor/debugger for WorkflowSpec: import existing Python agent code via AST, drag-and-drop orchestration, export a runnable Python script. *(complete)* |
 
 ## Quick start
@@ -86,19 +85,6 @@ agent = simple_agent(model=ScriptedModel([...]), tools=[search],
 result = await agent.run("查一下 LOOM 框架的设计要点")
 ```
 
-### Running Studio
-
-Studio is the visual entrance to the same WorkflowSpec. Start the local API from the
-repository root, then the web canvas:
-
-```bash
-uv run --extra studio uvicorn loom.studio.server.app:app --port 8765
-cd studio/web && npm install && npm run dev   # http://localhost:5173
-```
-
-`examples/06_studio_roundtrip.py` exercises import, edit, export, and independent execution
-without a model key.
-
 ### Agent paradigm presets
 
 All presets use the same journal, policy gate, and usage ledger as the core
@@ -137,12 +123,9 @@ Examples are executable specifications, written before the framework they exerci
 - `examples/04_deep_agent_task.py` — completed P1 deep-agent harness preset with deterministic planning and filesystem memory.
 - `examples/05_mcp_and_skills.py` — completed P1 MCP/Skills discovery, trust, and sandbox example.
 - `examples/06_studio_roundtrip.py` — completed Studio import, edit, export, and independent execution round trip.
-- `examples/07_sell_outreach.py` — thin entry for the sell outreach agent (targeted source discovery and draft preparation).
-- `examples/08_deep_agent_middleware.py` — offline evidence for the deep-agent middleware stack (planning, filesystem memory, summarization, subagents).
 - `examples/09_harness_extensions.py` — zero-key harness mounting of MCP and Skills extensions with approval and journal evidence.
-- `examples/10_agent_paradigms.py` — deterministic runs of the ReAct, plan-execute, reflexion, and debate paradigms.
 - `examples/11_multiagent_team.py` — zero-key multi-agent teams: supervisor delegation, peer handoff, sequential pipeline, and parallel fan-in with a shared budget and journal.
-- `examples/deep_research_agent/` — completed deep-research demo with a local knowledge fixture.
+- `examples/deep_research_agent/` — four-agent deep research demo with retrieval, evidence review, conflict checking, and report generation.
 - `examples/medical_assistant/` — completed medical-assistant demo using a local knowledge base and safety boundaries.
 - `examples/sell_outreach_agent/` — targeted source discovery and KOL/product intelligence with compliance-gated draft preparation; zero-key fixture mode, optional ddgs search, official API adapter protocol.
 
@@ -158,6 +141,8 @@ agent = simple_agent(model=ScriptedModel([...]), extensions=[extension])
 ```
 
 External extensions are treated as untrusted and approval-gated. MCP description hashes and Skill content/script pins are checked before execution; a changed pin requires fresh approval. Skills disclose their body only when called, and scripts continue through the configured sandbox.
+- `examples/deep_research_agent/` — completed deep-research demo with a local knowledge fixture.
+- `examples/medical_assistant/` — completed medical-assistant demo using a local knowledge base and safety boundaries.
 
 ### Multi-agent teams (extension)
 
@@ -183,32 +168,17 @@ team = supervisor_team(supervisor=lead, workers=[researcher], budget=Budget(step
 result = await team.run("answer X")
 ```
 
-### Self-modification boundary
-
-`loom.workflow.governance` is the mechanism that keeps self-improvement governed. A candidate
-`WorkflowSpec` must pass `SpecBoundary`: static validation, rejection of immutable-field edits,
-budget reservation before any call, a journaled submission, and promotion by a named human
-approver. `SealedEval` keeps evaluation tasks sealed from the candidate. The host supplies the
-immutable fields, allow-lists, and bounds through `MutationPolicy`; the agent cannot change or
-bypass them.
-
-Evolution algorithms are deliberately outside the runtime. They live in
-[`loom-evolve`](https://github.com/loom-community/loom-evolve) and can only submit candidates
-through this boundary. Nothing auto-promotes or auto-deploys.
-
 ## Documentation
 
 The bilingual documentation is published at [LOOM documentation](https://loom-community.github.io/docs/). Start with the [English quickstart](https://loom-community.github.io/docs/quickstart/) or [中文快速开始](https://loom-community.github.io/docs/zh/quickstart/).
 
-Current release: `loom-runtime` 0.0.13 on PyPI. Benchmark reports are [external harness results](bench/EXTERNAL-RESULTS.md), [adversarial governance results](bench/ADVERSARIAL-RESULTS.md), and [middleware ablation results](bench/ABLATION-RESULTS.md); the pre-registered methodology is in [bench/PREREGISTRATION.md](bench/PREREGISTRATION.md).
+Current release: `loom-runtime` 0.0.12. Benchmark reports are [external harness results](bench/EXTERNAL-RESULTS.md) and [adversarial governance results](bench/ADVERSARIAL-RESULTS.md).
 
 ## Ecosystem
 
 - [`loom-runtime`](https://pypi.org/project/loom-runtime/) — the minimal extensible runtime. Install with `pip install loom-runtime` and import it as `loom`.
 - [`loom-code`](https://github.com/loom-community/loom-code) — a governed Rust coding agent. The v0.1.1 GitHub Release ships macOS (dmg), Windows (NSIS), and Linux (deb/tar.gz) install packages plus bare binaries with SHA256SUMS (unsigned, not notarized).
 - [`loom-agent`](https://github.com/loom-community/loom-agent) — a multi-endpoint personal agent with a LOOM governance kernel, currently in development.
-- [`loom-evolve`](https://github.com/loom-community/loom-evolve) — the governed scaffold evolution engine (RSI experiments), kept outside the runtime; experimental, with negative results preserved.
-- [`loomia`](https://github.com/loom-community/loomia) and [`loomia-train`](https://github.com/loom-community/loomia-train) — the hand-written tiny-LLM teaching pair: model core and training companion.
 - [`docs`](https://loom-community.github.io/docs/) — the bilingual tutorial site for the ecosystem.
 
 Design documents (Chinese) live in [`docs/design/`](docs/design/): PRD, complete design, WorkflowSpec IR, benchmark plan, and development plan.
@@ -218,8 +188,7 @@ Design documents (Chinese) live in [`docs/design/`](docs/design/): PRD, complete
 - **P0 Core + Workflow** — complete: Examples 1–3, crash recovery, and 100-run replay checks are green.
 - **P1 Harness + Extensions** — complete: presets, MCP/Skills, three-tier trust, deep-research and medical demos, and human-confirmed outreach validation.
 - **Studio** — complete: AST import, canvas orchestration, script export, and round-trip example.
-- **Governance boundary** — complete: `loom.workflow.governance` enforces the self-modification boundary at runtime; the RSI engine is extracted to `loom-evolve`.
-- **P3 Release** — `loom-runtime` 0.0.13 on PyPI (`import loom`), benchmark comparison against mainstream harnesses with pre-registered methodology.
+- **P3 Release** — `loom-runtime` on PyPI (`import loom`), benchmark comparison against mainstream harnesses with pre-registered methodology.
 
 ## Contributing
 

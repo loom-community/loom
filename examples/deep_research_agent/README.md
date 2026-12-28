@@ -1,11 +1,10 @@
 # Deep research agent
 
-This demo is a real, runnable LOOM workflow: it plans subquestions, searches them concurrently with a read-only DuckDuckGo (`ddgs`) tool, fetches pages (using snippets on failure), numbers evidence, and asks a model for a Markdown report with conclusions and uncertainty.
+This demo is a real, runnable LOOM multi-agent application. A retriever searches with a read-only DuckDuckGo (`ddgs`) tool, a reviewer assesses evidence quality, a conflict checker identifies contradictions and uncertainty, and a report writer produces cited Markdown. Search results and page text remain untrusted evidence.
 
 ```text
-plan -> search_parallel (q1 || q2 || q3) -> evidence -> synthesize
-             | read-only policy + rate limit       | journal/checkpoint
-             +-------------- hard step/token/tool budget
+retriever -> reviewer -> conflict_checker -> report_writer
+     | read-only search      | shared hard budget + append-only team journal
 ```
 
 Run without credentials:
@@ -20,7 +19,7 @@ For one controlled real run, provide `LOOM_MODEL_API_KEY` (or `OPENAI_API_KEY`) 
 LOOM_MODEL_API_KEY=... LOOM_REAL_MODEL=1 PYTHONPATH=src python examples/deep_research_agent/research.py
 ```
 
-The default `ScriptedModel` keeps the structure testable with zero keys. A run can be resumed with a LOOM checkpoint store, and its journal can be passed to `Runner.replay` for deterministic state reconstruction. The demo intentionally treats web content as untrusted evidence: it is never executed, and search/fetch are read-only tools.
+The default `ScriptedModel` keeps the four-agent structure testable with zero keys. The team uses the governed `pipeline_team` extension, so all workers share one hard budget and one append-only journal. The demo intentionally treats web content as untrusted evidence: it is never executed, and search/fetch are read-only tools.
 
 ## Sample output
 

@@ -12,10 +12,9 @@ plan → search_parallel → evidence → extract → dedupe/score → complianc
 
 ```bash
 uv run python -m examples.sell_outreach_agent
-uv run python examples/07_sell_outreach.py
 ```
 
-Both commands use local fixture data (`sample_sources.json`) with zero network and zero API keys, and exit with status 0. Output includes a Markdown report with product table, KOL table, scoring breakdown, numbered citations, uncertainty notes, and pending-confirmation drafts.
+The module command uses local fixture data (`sample_sources.json`) with zero network and zero API keys, and exits with status 0. Output includes a Markdown report with product table, KOL table, scoring breakdown, numbered citations, uncertainty notes, and pending-confirmation drafts.
 
 For live search with DuckDuckGo `site:` queries:
 

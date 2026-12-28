@@ -65,7 +65,8 @@ class OpenAICompatibleModel:
                 response = await response
         elif getattr(self, "stream", True):
             client = self.client or AsyncOpenAI(api_key=self.api_key, base_url=self.base_url,
-                                                default_headers={"User-Agent": self.user_agent})
+                                                default_headers={"User-Agent": self.user_agent},
+                                                timeout=30.0)
             try:
                 calls: dict[int, dict[str, Any]] = {}
                 usage_data = {"input_tokens": 0, "output_tokens": 0, "cost": 0.0}

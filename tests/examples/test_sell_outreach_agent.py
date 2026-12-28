@@ -357,20 +357,6 @@ class TestEntryPoints:
         result = _run_entry()
         assert result.returncode == 0, f"stderr: {result.stderr}"
 
-    def test_script_entry_exit_zero(self):
-        """python examples/07_sell_outreach.py exits 0."""
-        cmd = [sys.executable, str(REPO_ROOT / "examples" / "07_sell_outreach.py")]
-        existing_pp = os.environ.get("PYTHONPATH", "")
-        pp_parts = [str(REPO_ROOT / "src"), str(REPO_ROOT)]
-        if existing_pp:
-            pp_parts.append(existing_pp)
-        env = {**os.environ, "PYTHONPATH": os.pathsep.join(pp_parts)}
-        result = subprocess.run(
-            cmd, check=False, capture_output=True, text=True, timeout=30,
-            cwd=str(REPO_ROOT), env=env,
-        )
-        assert result.returncode == 0, f"stderr: {result.stderr}"
-
     def test_module_output_contains_report_sections(self):
         result = _run_entry()
         output = result.stdout

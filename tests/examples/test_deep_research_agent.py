@@ -23,6 +23,7 @@ def test_report_citations_are_numbered_and_complete(monkeypatch):
         result = await DeepResearch(searcher=Searcher()).run("topic")
         report = result.state["report"]
         assert result.status == "completed"
+        assert result.state["agents"] == ["retriever", "reviewer", "conflict_checker", "report_writer"]
         assert "https://example.test/a" in report or "No sources" in report
     asyncio.run(run())
 

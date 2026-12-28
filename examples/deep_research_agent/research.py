@@ -18,9 +18,10 @@ except ModuleNotFoundError:
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from model_config import make_model, print_model_mode, real_model_enabled
-from loom import Budget, tool
-from loom.core import Policy, PolicyMode
-from loom.workflow import BudgetSpec, EdgeSpec, NodeBase, Runner, WorkflowSpec
+from loom import Budget, ScriptedModel, tool
+from loom.core import PolicyMode
+from loom.core.model import ModelEvent
+from loom.extensions.multiagent import AgentSpec, pipeline_team
 
 try:
     from ddgs import DDGS
@@ -124,67 +125,89 @@ def read_web_page(url: str) -> dict[str, str]:
     return {"url": url, "text": fetch_page(url)}
 
 
+@dataclass
+class ResearchRun:
+    status: str
+    state: dict[str, object]
+    journal_ref: str
+    stop_reason: object | None = None
+
+
 class DeepResearch:
-    """Small workflow facade with a deterministic default and optional real model."""
+    """Four-agent deep research facade with a deterministic default."""
 
     def __init__(self, *, real_model: bool = False, budget: Budget | None = None,
                  searcher: WebSearch | None = None):
         self.real_model = real_model
         if real_model != real_model_enabled():
             raise RuntimeError("real_model must follow LOOM_REAL_MODEL")
-        self.budget = budget or Budget(steps=20, tokens=12_000, per_tool=12)
+        self.budget = budget or Budget(steps=40, tokens=12_000, per_tool=12)
         self.searcher = searcher or WebSearch()
         self.model = self._model()
-        self.spec = self._spec()
 
     def _model(self):
         model = make_model([{"text": "The evidence supports the report below."}])
         print_model_mode(model)
         return model
 
-    def _spec(self) -> WorkflowSpec:
-        nodes = [NodeBase(id="plan", type="agent"), NodeBase(id="search_parallel", type="parallel"),
-                 NodeBase(id="evidence", type="agent"), NodeBase(id="synthesize", type="llm")]
-        edges = [EdgeSpec(source="plan", target="search_parallel"), EdgeSpec(source="search_parallel", target="evidence"),
-                 EdgeSpec(source="evidence", target="synthesize")]
-        return WorkflowSpec(name="deep_research", entry="plan", nodes=nodes, edges=edges,
-                            budget=BudgetSpec(max_steps=self.budget.steps, max_tokens=self.budget.tokens))
-
     async def run(self, topic: str, *, run_id: str = "research", checkpoint_store=None):
-        policy = Policy(PolicyMode.EXPLORE)
-        async def execute(node, state, inputs):
-            if node.id == "plan":
-                questions = [f"{topic}: current status and definition", f"{topic}: evidence and trade-offs", f"{topic}: limitations and uncertainty"]
-                return {"writes": {"questions": questions}, "output": {"questions": questions}}
-            if node.id == "search_parallel":
-                questions = state.get("questions", [])
-                async def one(q):
-                    # Search tools are read-only and explicitly policy checked.
-                    action = type("Action", (), {"kind": "tool", "name": "web_search", "args": {"side_effect": "read"}})()
-                    if policy.check(action) == "deny":
-                        return []
-                    return [asdict(x) for x in await asyncio.to_thread(self.searcher.search, q)]
-                groups = await asyncio.gather(*(one(q) for q in questions))
-                return {"writes": {"search_results": groups}, "output": {"result_count": sum(map(len, groups))}}
-            if node.id == "evidence":
-                evidence = []
-                for group in state.get("search_results", []):
-                    for item in group:
-                        body = await asyncio.to_thread(fetch_page, item["url"])
-                        evidence.append({**item, "text": body or item["snippet"]})
-                return {"writes": {"evidence": evidence}, "output": {"evidence_count": len(evidence)}}
-            prompt = _synthesis_prompt(topic, state.get("evidence", []))
-            request = type("Request", (), {"messages": [{"role": "user", "content": prompt}], "tools": []})()
+        collected: list[dict[str, str]] = []
+
+        @tool(side_effect="read")
+        async def retrieve(query: str) -> list[dict[str, str]]:
             try:
-                events = [event async for event in self.model.complete(request)]
-                text = "".join(event.text for event in events if event.kind == "text")
-            except (OSError, TimeoutError, ValueError):
-                text = ""
-            evidence = state.get("evidence", [])
-            if not text or not _has_complete_citations(text, evidence):
-                text = _fallback_report(topic, evidence, prefix=text)
-            return {"writes": {"report": text}, "output": {"report": text}}
-        return await Runner(self.spec, checkpoint_store=checkpoint_store, executor=execute).run({"topic": topic}, run_id=run_id)
+                found = await asyncio.wait_for(
+                    asyncio.to_thread(self.searcher.search, query), timeout=10
+                )
+            except (TimeoutError, OSError):
+                found = []
+            results = [asdict(item) for item in found]
+            collected.extend(results)
+            return results
+
+        questions = [f"{topic}: current status and definition", f"{topic}: evidence and trade-offs",
+                     f"{topic}: limitations and uncertainty"]
+        retrieval_model = ScriptedModel([
+            ModelEvent(kind="tool_call", tool_name="retrieve", tool_args={"query": questions[0]}),
+            ModelEvent(kind="tool_call", tool_name="retrieve", tool_args={"query": questions[1]}),
+            ModelEvent(kind="tool_call", tool_name="retrieve", tool_args={"query": questions[2]}),
+            "Retrieved sources for the research topic.",
+        ])
+        review_model = make_model(["The evidence is relevant, with source quality and coverage noted."])
+        conflict_model = make_model(["No unresolved contradiction was found in the available evidence."])
+        report_model = make_model(["The evidence supports the report below."])
+        team = pipeline_team(workers=[
+            AgentSpec(name="retriever", instructions="Search for primary sources and return the retrieved evidence.",
+                      model=retrieval_model, tools=(retrieve,)),
+            AgentSpec(name="reviewer", instructions="Assess relevance, source quality, and evidence gaps.", model=review_model),
+            AgentSpec(name="conflict_checker", instructions="Find contradictions and state what remains uncertain.", model=conflict_model),
+            AgentSpec(name="report_writer", instructions="Write a cited Markdown report with conclusions and uncertainty.", model=report_model),
+        ], budget=self.budget, policy=PolicyMode.EXPLORE)
+        try:
+            team_result = await asyncio.wait_for(
+                team.run(f"Research topic: {topic}\nResearch questions: {questions}"),
+                timeout=90,
+            )
+            team_output = team_result.output
+            stop_reason = team_result.stop_reason
+            workers = team_result.workers
+        except TimeoutError:
+            team_output = ""
+            stop_reason = "team timeout"
+            workers = []
+        evidence = []
+        seen = set()
+        for item in collected:
+            if item["url"] not in seen:
+                seen.add(item["url"])
+                item = dict(item)
+                item["text"] = await asyncio.to_thread(fetch_page, item["url"]) or item["snippet"]
+                evidence.append(item)
+        report = team_output if _has_complete_citations(team_output, evidence) else _fallback_report(topic, evidence, prefix=team_output)
+        state = {"topic": topic, "evidence": evidence, "report": report,
+                 "agents": [item["name"] for item in workers]}
+        return ResearchRun("completed" if stop_reason is None else "stopped", state,
+                           team.journal.digest(), stop_reason)
 
 
 def _synthesis_prompt(topic: str, evidence: list[dict[str, str]]) -> str:
