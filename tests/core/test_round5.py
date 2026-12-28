@@ -48,7 +48,9 @@ def test_openai_compatible_adapter_request_and_tool_call():
     asyncio.run(run())
 
 
-def test_openai_adapter_requires_key():
+def test_openai_adapter_requires_key(monkeypatch):
+    monkeypatch.delenv("LOOM_MODEL_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     async def run():
         try:
             [e async for e in OpenAICompatibleModel(base_url="x", api_key=None, model="m").complete(__import__("loom.core.model", fromlist=["ModelRequest"]).ModelRequest([]))]

@@ -85,6 +85,29 @@ agent = simple_agent(model=ScriptedModel([...]), tools=[search],
 result = await agent.run("查一下 LOOM 框架的设计要点")
 ```
 
+### Model configuration in code
+
+Presets (`simple_agent`, `deep_agent`, `research_agent`, `coding_agent` in
+`loom.harness`) and `OpenAICompatibleModel` accept `api_key`, `base_url`, and
+`model` directly — no environment variables required:
+
+```python
+from loom.harness import simple_agent
+
+agent = simple_agent(model="gpt-4o-mini", api_key="sk-your-key",
+                     base_url="https://api.openai.com/v1")
+agent = simple_agent()  # env fallback: LOOM_MODEL_API_KEY / OPENAI_API_KEY,
+                        # LOOM_MODEL_BASE_URL, LOOM_MODEL
+```
+
+Explicit arguments win; each omitted field falls back to the environment
+(`LOOM_MODEL_API_KEY` then `OPENAI_API_KEY`, `LOOM_MODEL_BASE_URL`,
+`LOOM_MODEL`), then to `https://api.openai.com/v1` / `gpt-4o-mini`. Passing a
+model instance (e.g. `ScriptedModel`) keeps working unchanged; combining an
+instance with `api_key`/`base_url` raises a clear error, as does building a
+provider-backed agent with no key anywhere. Keys are never written to the
+journal or logs. `OpenAICompatibleModel.from_env()` remains available.
+
 ### Agent paradigm presets
 
 All presets use the same journal, policy gate, and usage ledger as the core

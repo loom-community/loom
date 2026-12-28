@@ -2,6 +2,18 @@
 
 All notable changes to LOOM are documented here.
 
+## Unreleased
+- Parameter-based model/agent initialization: `OpenAICompatibleModel` now accepts
+  optional `base_url`/`api_key`/`model` (explicit arguments win; omitted fields
+  fall back per-field to `LOOM_MODEL_BASE_URL`, `LOOM_MODEL_API_KEY` then
+  `OPENAI_API_KEY`, `LOOM_MODEL`, then the previous defaults). `from_env()` is
+  unchanged. Harness presets (`simple_agent`, `deep_agent`, `research_agent`,
+  `coding_agent`) accept `model` as an instance (unchanged), a model name, or
+  omitted, plus optional `api_key`/`base_url`; a missing key or credentials
+  combined with a model instance raises a clear `ValueError`. Keys stay out of
+  the journal and logs; streaming usage, tool-call, and `prepare` behavior are
+  unchanged.
+
 ## 0.0.13 — 2026-12-26
 - Add `loom.workflow.governance`: a runtime-enforced self-modification boundary
   (`SpecBoundary`, `MutationPolicy`, `SealedEval`). Any candidate `WorkflowSpec`

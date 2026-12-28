@@ -86,6 +86,28 @@ agent = simple_agent(model=ScriptedModel([...]), tools=[search],
 result = await agent.run("查一下 LOOM 框架的设计要点")
 ```
 
+### 代码内模型配置
+
+预设（`loom.harness` 的 `simple_agent`、`deep_agent`、`research_agent`、
+`coding_agent`）与 `OpenAICompatibleModel` 支持直接传入 `api_key`、`base_url`、
+`model`，无需环境变量：
+
+```python
+from loom.harness import simple_agent
+
+agent = simple_agent(model="gpt-4o-mini", api_key="sk-your-key",
+                     base_url="https://api.openai.com/v1")
+agent = simple_agent()  # 环境变量回退：LOOM_MODEL_API_KEY / OPENAI_API_KEY、
+                        # LOOM_MODEL_BASE_URL、LOOM_MODEL
+```
+
+显式参数优先；未传的字段逐项回退环境变量（`LOOM_MODEL_API_KEY` 优先于
+`OPENAI_API_KEY`，其次 `LOOM_MODEL_BASE_URL`、`LOOM_MODEL`），再回退默认值
+`https://api.openai.com/v1` / `gpt-4o-mini`。传入模型实例（如 `ScriptedModel`）
+的用法完全不变；实例与 `api_key`/`base_url` 同时传入会明确报错，任何来源都
+没有 key 时构建真实模型 agent 也会给出清晰错误。key 绝不写入 journal 或日志。
+`OpenAICompatibleModel.from_env()` 继续可用。
+
 ### 运行 Studio
 
 Studio 是同一份 WorkflowSpec 的可视化入口。先在仓库根目录启动本地 API，再启动画布：

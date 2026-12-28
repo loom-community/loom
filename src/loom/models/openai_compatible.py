@@ -1,6 +1,7 @@
 """OpenAI-compatible Chat Completions model using the official OpenAI SDK."""
 import inspect
 import json
+import os
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -20,11 +21,25 @@ def _tool_arguments(tool_name: str | None, raw: Any) -> Any:
 
 
 class OpenAICompatibleModel:
-    """Chat Completions adapter backed by ``openai.AsyncOpenAI``."""
+    """Chat Completions adapter backed by ``openai.AsyncOpenAI``.
 
-    def __init__(self, *, base_url: str, api_key: str | None, model: str,
+    Explicit ``base_url``/``api_key``/``model`` arguments take precedence;
+    omitted ones fall back to ``LOOM_MODEL_BASE_URL``,
+    ``LOOM_MODEL_API_KEY`` (then ``OPENAI_API_KEY``), and ``LOOM_MODEL``,
+    with defaults ``https://api.openai.com/v1`` and ``gpt-4o-mini``.
+    The key is kept on the instance only; it is never journaled or logged.
+    """
+
+    def __init__(self, *, base_url: str | None = None, api_key: str | None = None,
+                 model: str | None = None,
                  transport: Any | None = None, user_agent: str = "LOOM/0.0.1",
                  client: Any | None = None, stream: bool = True):
+        if base_url is None:
+            base_url = os.environ.get("LOOM_MODEL_BASE_URL") or "https://api.openai.com/v1"
+        if api_key is None:
+            api_key = os.environ.get("LOOM_MODEL_API_KEY") or os.environ.get("OPENAI_API_KEY")
+        if model is None:
+            model = os.environ.get("LOOM_MODEL") or "gpt-4o-mini"
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
@@ -35,12 +50,7 @@ class OpenAICompatibleModel:
 
     @classmethod
     def from_env(cls) -> "OpenAICompatibleModel":
-        import os
-        return cls(
-            base_url=os.environ.get("LOOM_MODEL_BASE_URL", "https://api.openai.com/v1"),
-            api_key=os.environ.get("LOOM_MODEL_API_KEY") or os.environ.get("OPENAI_API_KEY"),
-            model=os.environ.get("LOOM_MODEL", "gpt-4o-mini"),
-        )
+        return cls()
 
     def _messages(self, request: ModelRequest) -> list[dict[str, Any]]:
         messages: list[dict[str, Any]] = []
@@ -53,7 +63,8 @@ class OpenAICompatibleModel:
 
     async def complete(self, request: ModelRequest) -> AsyncIterator[ModelEvent]:
         if not self.api_key:
-            raise ValueError("api_key is required for OpenAI-compatible model")
+            raise ValueError("api_key is required for OpenAI-compatible model: "
+                             "pass api_key=... or set LOOM_MODEL_API_KEY / OPENAI_API_KEY")
         tools = [{"type": "function", "function": {key: value for key in ("name", "description", "parameters") if (value := tool.get(key)) is not None}}
                  for tool in request.tools]
         kwargs: dict[str, Any] = {"model": self.model, "messages": self._messages(request)}
