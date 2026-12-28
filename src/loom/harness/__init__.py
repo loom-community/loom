@@ -17,7 +17,27 @@ from loom.middleware import (
     SummarizationMiddleware,
     UsageMiddleware,
 )
+from loom.models import OpenAICompatibleModel
 from loom.sandbox import LocalSandbox
+
+
+def _resolve_model(model, api_key, base_url):
+    """Resolve preset model arguments without changing instance passthrough.
+
+    ``model`` may be a model instance (used as-is), a model name string, or
+    ``None``; the latter two build an ``OpenAICompatibleModel`` where explicit
+    ``api_key``/``base_url`` win over the environment fallback.
+    """
+    if model is None or isinstance(model, str):
+        resolved = OpenAICompatibleModel(base_url=base_url, api_key=api_key, model=model)
+        if not resolved.api_key:
+            raise ValueError("api_key is required: pass api_key=... or set "
+                             "LOOM_MODEL_API_KEY / OPENAI_API_KEY")
+        return resolved
+    if api_key is not None or base_url is not None:
+        raise ValueError("api_key/base_url apply only when model is a model name "
+                         "or omitted; configure the model instance itself instead")
+    return model
 
 
 def _build(model, tools=(), budget=None, policy=PolicyMode.DEFAULT, middleware=(), *, workspace=None, subagents=(), profile="deep", extensions=(), context=None, journal=None, prepare=None):
@@ -33,13 +53,13 @@ def _build(model, tools=(), budget=None, policy=PolicyMode.DEFAULT, middleware=(
         selected_tools.extend(getattr(item, "tools", ()))
     return Agent(AgentLoop(model, ToolRegistry(selected_tools), policy=selected, ledger=ledger, middleware=stack, journal=journal, context=context, prepare=prepare))
 
-def simple_agent(*, model, tools=(), budget=None, policy=PolicyMode.DEFAULT, middleware=(), extensions=(), context=None, journal=None, prepare=None):
-    return _build(model, tools, budget, policy, middleware, profile="simple", extensions=extensions, context=context, journal=journal, prepare=prepare)
+def simple_agent(*, model=None, api_key=None, base_url=None, tools=(), budget=None, policy=PolicyMode.DEFAULT, middleware=(), extensions=(), context=None, journal=None, prepare=None):
+    return _build(_resolve_model(model, api_key, base_url), tools, budget, policy, middleware, profile="simple", extensions=extensions, context=context, journal=journal, prepare=prepare)
 
-def deep_agent(*, model, tools=(), budget=None, policy=PolicyMode.DEFAULT, workspace=None, subagents=(), middleware=(), extensions=(), context=None, journal=None, prepare=None):
-    return _build(model, tools, budget, policy, middleware, workspace=workspace, subagents=subagents, extensions=extensions, context=context, journal=journal, prepare=prepare)
+def deep_agent(*, model=None, api_key=None, base_url=None, tools=(), budget=None, policy=PolicyMode.DEFAULT, workspace=None, subagents=(), middleware=(), extensions=(), context=None, journal=None, prepare=None):
+    return _build(_resolve_model(model, api_key, base_url), tools, budget, policy, middleware, workspace=workspace, subagents=subagents, extensions=extensions, context=context, journal=journal, prepare=prepare)
 
-def research_agent(*, model, tools=(), sources=(), budget=None, policy=PolicyMode.DEFAULT, middleware=(), max_source_bytes=64_000, extensions=(), context=None, journal=None, prepare=None):
+def research_agent(*, model=None, api_key=None, base_url=None, tools=(), sources=(), budget=None, policy=PolicyMode.DEFAULT, middleware=(), max_source_bytes=64_000, extensions=(), context=None, journal=None, prepare=None):
     source_list = list(sources)
     def list_sources() -> list[str]:
         return list(source_list)
@@ -56,9 +76,9 @@ def research_agent(*, model, tools=(), sources=(), budget=None, policy=PolicyMod
         Tool("list_sources", "List registered research sources.", list_sources, schema={"type": "object", "properties": {}, "required": []}),
         Tool("read_source", "Read a registered research source.", read_source, schema={"type": "object", "properties": {"source": {"type": "string"}}, "required": ["source"]}),
     ]
-    return _build(model, [*source_tools, *tools], budget, policy, middleware, extensions=extensions, context=context, journal=journal, prepare=prepare)
+    return _build(_resolve_model(model, api_key, base_url), [*source_tools, *tools], budget, policy, middleware, extensions=extensions, context=context, journal=journal, prepare=prepare)
 
-def coding_agent(*, model, tools=(), sandbox=None, workspace=None, budget=None, policy=PolicyMode.DEFAULT, middleware=(), extensions=(), context=None, journal=None, prepare=None):
+def coding_agent(*, model=None, api_key=None, base_url=None, tools=(), sandbox=None, workspace=None, budget=None, policy=PolicyMode.DEFAULT, middleware=(), extensions=(), context=None, journal=None, prepare=None):
     """Build an agent with approval-gated sandbox command and file tools."""
     if sandbox is None:
         sandbox = LocalSandbox([workspace] if workspace is not None else [])
@@ -92,7 +112,7 @@ def coding_agent(*, model, tools=(), sandbox=None, workspace=None, budget=None, 
                      schema={"type": "object", "properties": {
                          "path": {"type": "string"}, "content": {"type": "string"}},
                          "required": ["path", "content"]})
-    return _build(model, [command_tool, file_tool, *tools], budget, policy, middleware, profile="coding", extensions=extensions, context=context, journal=journal, prepare=prepare)
+    return _build(_resolve_model(model, api_key, base_url), [command_tool, file_tool, *tools], budget, policy, middleware, profile="coding", extensions=extensions, context=context, journal=journal, prepare=prepare)
 
 from .paradigms import debate_agent, plan_execute_agent, react_agent, reflexion_agent
 
