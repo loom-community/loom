@@ -15,7 +15,11 @@ class ScriptedModel:
         Exhaustion is explicit rather than silently replaying the script: the
         loop turns the ``exhausted`` event into a structured terminal result.
         """
-        self.calls.append(request)
+        self.calls.append(ModelRequest(
+            [dict(message) for message in request.messages],
+            list(request.tools),
+            dict(request.metadata),
+        ))
         if not self._responses:
             yield ModelEvent(kind="exhausted", text="scripted model exhausted")
             return

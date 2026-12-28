@@ -408,6 +408,8 @@ class AgentLoop:
                                      for item, x in zip(immediate, outputs))
                 continue
             text = "".join(e.text for e in events if e.kind == "text")
+            if text and (not self.messages or self.messages[-1] != {"role": "assistant", "content": text}):
+                self.messages.append({"role": "assistant", "content": text})
             while not self._follow_up.empty():
                 self.messages.append({"role": "user", "content": await self._follow_up.get()})
                 continue
