@@ -301,8 +301,7 @@ class AgentLoop:
                     {"id": item.call_id, "type": "function",
                      "function": {"name": item.name, "arguments": __import__("json").dumps(item.validated_args)}}
                     for item in pending]})
-                self.messages.extend({"role": "tool", "tool_call_id": item.call_id,
-                                      "name": item.name, "content": str(x)}
+                self.messages.extend(self._tool_message(item, x)
                                      for item, x in zip(pending, outputs))
             result = await self._run_with_budget()
         except BudgetExceeded as exc:
@@ -403,8 +402,7 @@ class AgentLoop:
                     {"id": item.call_id, "type": "function",
                      "function": {"name": item.name, "arguments": __import__("json").dumps(item.validated_args)}}
                     for item in immediate]})
-                self.messages.extend({"role": "tool", "tool_call_id": item.call_id,
-                                      "name": item.name, "content": str(x)}
+                self.messages.extend(self._tool_message(item, x)
                                      for item, x in zip(immediate, outputs))
                 continue
             text = "".join(e.text for e in events if e.kind == "text")
@@ -580,6 +578,15 @@ class AgentLoop:
         for item in serial + writes:
             results.append(await one(item))
         return results
+
+    def _tool_message(self, item: DeferredToolRequest, output: Any) -> dict[str, Any]:
+        message: dict[str, Any] = {
+            "role": "tool", "tool_call_id": item.call_id, "name": item.name,
+            "content": str(output),
+        }
+        if self.registry.get(item.name).preserve_context:
+            message["compression_protected"] = True
+        return message
 
     def _issue_pause_token(self) -> str:
         import time

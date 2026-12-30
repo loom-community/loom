@@ -42,3 +42,77 @@ def test_offloaded_history_round_trip():
     store = OffloadedHistory()
     key = store.put([{"role": "user", "content": "preserve"}])
     assert store.get(key) == [{"role": "user", "content": "preserve"}]
+
+
+@pytest.mark.asyncio
+async def test_retrieved_history_is_protected_from_recompaction():
+    middleware = SummarizationMiddleware(max_messages=100, max_chars=1, tail_messages=0)
+    retrieved = {
+        "role": "tool",
+        "tool_call_id": "retrieval-1",
+        "name": "read_offloaded_history",
+        "content": "retrieved history: needle",
+        "compression_protected": True,
+    }
+    request = ModelRequest([
+        {"role": "user", "content": "task"},
+        {"role": "assistant", "content": "older context"},
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [{
+                "id": "retrieval-1",
+                "type": "function",
+                "function": {"name": "read_offloaded_history", "arguments": "{}"},
+            }],
+        },
+        retrieved,
+        {"role": "user", "content": "follow up"},
+    ])
+
+    async def proceed(req):
+        return req
+
+    await middleware.on_model_call(type("C", (), {"metadata": {}})(), request, proceed)
+
+    assert request.messages.count(retrieved) == 1
+    assert any(message.get("compression_protected") for message in request.messages)
+
+
+@pytest.mark.asyncio
+async def test_tool_tail_keeps_assistant_call_with_tool_result():
+    middleware = SummarizationMiddleware(max_messages=100, max_chars=1, tail_messages=3)
+    request = ModelRequest([
+        {"role": "user", "content": "task"},
+        {"role": "assistant", "content": "older context"},
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [{
+                "id": "call-1",
+                "type": "function",
+                "function": {"name": "lookup", "arguments": "{}"},
+            }],
+        },
+        {"role": "tool", "tool_call_id": "call-1", "name": "lookup", "content": "result"},
+        {"role": "user", "content": "continue"},
+        {"role": "assistant", "content": "latest"},
+    ])
+
+    async def proceed(req):
+        return req
+
+    await middleware.on_model_call(type("C", (), {"metadata": {}})(), request, proceed)
+
+    assistant_call_ids = {
+        call["id"]
+        for message in request.messages
+        if message.get("role") == "assistant"
+        for call in message.get("tool_calls", [])
+    }
+    assert "call-1" in assistant_call_ids
+    assert all(
+        message.get("tool_call_id") in assistant_call_ids
+        for message in request.messages
+        if message.get("role") == "tool" and message.get("tool_call_id")
+    )

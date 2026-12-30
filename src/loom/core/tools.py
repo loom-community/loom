@@ -18,6 +18,7 @@ class Tool:
     concurrency: str = "parallel"
     schema: dict[str, Any] | None = None
     wants_context: bool = False
+    preserve_context: bool = False
 
     def __post_init__(self):
         if self.concurrency not in {"parallel", "serial", "exclusive"}:
