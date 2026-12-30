@@ -79,6 +79,20 @@ async def test_retrieved_history_is_protected_from_recompaction():
     assert any(message.get("compression_protected") for message in request.messages)
 
 
+def _assert_tool_results_have_visible_or_offloaded_calls(messages):
+    calls = {
+        call["id"]
+        for message in messages
+        if message.get("role") == "assistant"
+        for call in message.get("tool_calls", [])
+    }
+    assert all(
+        message.get("tool_call_id") in calls
+        for message in messages
+        if message.get("role") == "tool" and message.get("tool_call_id")
+    )
+
+
 @pytest.mark.asyncio
 async def test_tool_tail_keeps_assistant_call_with_tool_result():
     middleware = SummarizationMiddleware(max_messages=100, max_chars=1, tail_messages=3)
@@ -104,15 +118,33 @@ async def test_tool_tail_keeps_assistant_call_with_tool_result():
 
     await middleware.on_model_call(type("C", (), {"metadata": {}})(), request, proceed)
 
-    assistant_call_ids = {
-        call["id"]
-        for message in request.messages
-        if message.get("role") == "assistant"
-        for call in message.get("tool_calls", [])
-    }
-    assert "call-1" in assistant_call_ids
-    assert all(
-        message.get("tool_call_id") in assistant_call_ids
-        for message in request.messages
-        if message.get("role") == "tool" and message.get("tool_call_id")
-    )
+    _assert_tool_results_have_visible_or_offloaded_calls(request.messages)
+    assert any(call["id"] == "call-1" for message in request.messages
+               for call in message.get("tool_calls", []))
+
+
+@pytest.mark.asyncio
+async def test_compaction_never_splits_tool_units_in_visible_or_offloaded_history():
+    middleware = SummarizationMiddleware(max_messages=100, max_chars=1, tail_messages=6)
+    messages = [{"role": "user", "content": "task"}]
+    for batch in range(3):
+        calls = [{
+            "id": f"call-{batch}-{index}",
+            "type": "function",
+            "function": {"name": "lookup", "arguments": "{}"},
+        } for index in range(6)]
+        messages.append({"role": "assistant", "content": None, "tool_calls": calls})
+        messages.extend({
+            "role": "tool", "tool_call_id": call["id"], "name": "lookup", "content": "result",
+        } for call in calls)
+        messages.append({"role": "user", "content": f"next-{batch}"})
+    request = ModelRequest(messages)
+
+    async def proceed(req):
+        return req
+
+    await middleware.on_model_call(type("C", (), {"metadata": {}})(), request, proceed)
+
+    _assert_tool_results_have_visible_or_offloaded_calls(request.messages)
+    for segment in middleware.store._store.values():
+        _assert_tool_results_have_visible_or_offloaded_calls(segment)

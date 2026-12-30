@@ -213,7 +213,7 @@ class AgentLoop:
             self.registry.add(Tool(
                 "read_artifact",
                 "Read a chunk of an offloaded tool-result artifact by artifact_id (offset/limit paging).",
-                read_artifact, side_effect="read",
+                read_artifact, side_effect="read", preserve_context=True,
                 schema={"type": "object",
                         "properties": {"artifact_id": {"type": "string"},
                                        "offset": {"type": "integer"},
@@ -495,10 +495,20 @@ class AgentLoop:
                 pending.append(DeferredToolRequest(
                     tool.name, args,
                     Action(kind="tool", name=tool.name, args={**args, "side_effect": tool.side_effect}),
+                    call_id=request["call_id"],
                 ))
         if approve:
-            outputs = await self._execute(pending)
-            self.messages.extend({"role": "tool", "content": str(output)} for output in outputs)
+            paired = [DeferredToolRequest(
+                item.name, item.validated_args, item.action,
+                call_id=_call_id(item.name, item.validated_args),
+            ) for item in pending]
+            outputs = await self._execute(paired)
+            self.messages.append({"role": "assistant", "content": None, "tool_calls": [
+                {"id": item.call_id, "type": "function",
+                 "function": {"name": item.name, "arguments": json.dumps(item.validated_args)}}
+                for item in paired]})
+            self.messages.extend(self._tool_message(item, output)
+                                 for item, output in zip(paired, outputs))
         else:
             for item in pending:
                 call_id = _call_id(item.name, item.validated_args)
