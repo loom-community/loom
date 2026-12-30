@@ -10,7 +10,7 @@ import loomia_infer
 class PublicApiTest(unittest.TestCase):
     def test_root_exports_the_engine_contract(self):
         expected = {
-            "DONE", "Engine", "Handle", "KVCache", "ModelAdapter", "QueueFull", "Request",
+            "DONE", "Engine", "Handle", "KVCache", "LoomiaAdapter", "ModelAdapter", "ModelIdentity", "QueueFull", "Request",
             "RequestMetrics", "RequestTimer", "SamplingParams", "Scheduler", "Token",
             "make_server", "sample", "serve",
         }

@@ -20,16 +20,17 @@ KV-cache decision record.
 | stdlib HTTP `POST /v1/completions` (JSON + SSE) | Training, evaluation, deployment                        |
 | TTFT / TPOT / throughput per request            | Leaderboards, benchmark claims                          |
 
-Core is **598 lines** across `src/loomia_infer/*.py` (budget: under 600). Runtime
-dependencies: **none** beyond the Python ≥3.11 standard library. Tests use
-`unittest`; no pytest, torch, or numpy is required.
+The stdlib-only core is **561 lines** across the runtime modules (budget: under
+600); the optional `LoomiaAdapter` boundary adds 202 lines. Runtime dependencies
+for the core are **none** beyond Python ≥3.11. Tests use `unittest`; the optional
+adapter imports loomia/Torch only at its boundary.
 
 ## Layout
 
 ```
 src/loomia_infer/
   cache.py      KVCache: ordered K/V rows, position checks, capacity rules
-  adapter.py    ModelAdapter protocol — the only model boundary
+  adapter.py    ModelAdapter protocol + optional LoomiaAdapter boundary
   sampling.py   SamplingParams + sample()
   engine.py     Request/Token, prefill then decode, streaming generator
   scheduler.py  admission, per-iteration retirement, refill, backpressure
@@ -46,7 +47,7 @@ tests/
 Run everything from this directory (`loomia-infer/`):
 
 ```sh
-# full suite (45 tests)
+# full suite (51 tests)
 PYTHONPATH=src python3 -m unittest discover -s tests -t . -v
 
 # the mandatory KV gate alone: cache-off vs cache-on logits equivalence
@@ -95,12 +96,13 @@ forward(tokens, *, cache=None, start_pos=0) -> list[list[float]]  # (T, vocab_si
 This mirrors the additive hook proposed for loomia:
 `GPT.forward(idx, prefix=None, cache=None, start_pos=0)`.
 
-**Blocked:** that hook does not exist in loomia today
-(`loomia/src/loomia/model.py` exposes `forward(idx, prefix=None)` only), and loomia
-is a separate repository/worktree that this task must not modify. Therefore **no
-live loomia adapter ships here**, and no loomia model code was copied. Wiring a
-real `LoomiaAdapter` requires the loomia-side hook plus its own equivalence and
-mutation gates in that repository.
+`LoomiaAdapter` is the optional concrete boundary for an installed loomia
+checkout. It wraps `GPT.forward(idx, prefix=None, cache=None, start_pos=0)` without
+copying model code, converts logits to plain Python float rows, and keeps the
+loomia tensor cache as a private sidecar on each Infer `KVCache`. Use
+`LoomiaAdapter.from_checkpoint(path)` for the versioned `.pt` format; the adapter
+reports a non-secret `ModelIdentity`. The Infer core remains importable and
+stdlib-only when loomia/Torch is unavailable.
 
 ## KV gate and mutation evidence
 
