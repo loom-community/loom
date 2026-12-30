@@ -1,0 +1,3 @@
+{"byte_count":3,"id":"p1","kind":"ppl_bpb","tokens":[1,2,3]}
+{"answer":1,"choices":["3","4"],"context":"2+2=","id":"m1","kind":"multiple_choice"}
+{"id":"g1","kind":"generation","max_tokens":32,"mode":"contains","prompt":"hello","target":"world"}

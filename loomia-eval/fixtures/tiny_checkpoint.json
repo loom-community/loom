@@ -1,0 +1,17 @@
+{
+  "choice_loglikelihood": {
+    "2+2=\u001f3": -2.0,
+    "2+2=\u001f4": -0.1
+  },
+  "format": "loomia-eval-checkpoint-v1",
+  "generation": {
+    "hello": "say hello world"
+  },
+  "identity": {
+    "model": "deterministic-fixture-v1",
+    "name": "tiny-deterministic-fixture"
+  },
+  "token_logprobs": {
+    "1,2,3": [-0.1, -0.2, -0.3]
+  }
+}

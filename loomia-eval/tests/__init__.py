@@ -1,0 +1,1 @@
+"""Tests for the local-only loomia-eval framework."""
