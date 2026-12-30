@@ -29,6 +29,10 @@ class InvalidToolArguments(LoomError):
         self.tool_name, self.message = tool_name, message
 
 
+class VisionNotSupported(LoomError):
+    """The selected model was explicitly configured without vision support."""
+
+
 class Deferred(LoomError):
     """Execution is paused pending an external approval decision."""
     def __init__(self, request_id: str, action: object):

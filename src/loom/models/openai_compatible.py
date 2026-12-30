@@ -7,7 +7,7 @@ from typing import Any
 
 from openai import AsyncOpenAI
 
-from loom.core.errors import InvalidToolArguments
+from loom.core.errors import InvalidToolArguments, VisionNotSupported
 from loom.core.model import ModelEvent, ModelRequest
 
 
@@ -33,7 +33,8 @@ class OpenAICompatibleModel:
     def __init__(self, *, base_url: str | None = None, api_key: str | None = None,
                  model: str | None = None,
                  transport: Any | None = None, user_agent: str = "LOOM/0.0.1",
-                 client: Any | None = None, stream: bool = True):
+                 client: Any | None = None, stream: bool = True,
+                 supports_vision: bool | None = None):
         if base_url is None:
             base_url = os.environ.get("LOOM_MODEL_BASE_URL") or "https://api.openai.com/v1"
         if api_key is None:
@@ -47,6 +48,7 @@ class OpenAICompatibleModel:
         self.transport = transport
         self.client = client
         self.stream = stream
+        self.supports_vision = supports_vision
 
     @classmethod
     def from_env(cls) -> "OpenAICompatibleModel":
@@ -55,6 +57,19 @@ class OpenAICompatibleModel:
     def _messages(self, request: ModelRequest) -> list[dict[str, Any]]:
         messages: list[dict[str, Any]] = []
         for message in request.messages:
+            content = message.get("content")
+            if isinstance(content, list) and any(
+                isinstance(part, dict) and part.get("type") == "image_url" for part in content
+            ):
+                if self.supports_vision is False:
+                    raise VisionNotSupported("configured model does not support image input")
+                for part in content:
+                    if not isinstance(part, dict) or part.get("type") not in {"text", "image_url"}:
+                        raise ValueError("unsupported multimodal content part")
+                    if part.get("type") == "image_url":
+                        image_url = part.get("image_url")
+                        if not isinstance(image_url, dict) or not isinstance(image_url.get("url"), str):
+                            raise ValueError("image_url content part requires a URL")
             if message.get("role") == "tool" and not message.get("tool_call_id"):
                 messages.append({"role": "user", "content": "[tool result] " + str(message.get("content", ""))})
             else:

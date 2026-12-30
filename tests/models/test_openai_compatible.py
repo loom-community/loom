@@ -4,7 +4,8 @@ import json
 import pytest
 
 from loom import Budget, simple_agent, tool
-from loom.core.errors import InvalidToolArguments
+from loom.core.errors import InvalidToolArguments, VisionNotSupported
+from loom.core.model import ModelRequest
 from loom.models import OpenAICompatibleModel
 from loom.models import openai_compatible as adapter
 
@@ -91,6 +92,72 @@ def test_sdk_client_handles_text_tool_calls_and_usage():
 
 async def _collect(iterator):
     return [event async for event in iterator]
+
+
+@pytest.mark.parametrize("image_url", [
+    "https://example.test/image.png",
+    "data:image/png;base64,PRIVATE_BYTES",
+])
+def test_multimodal_content_parts_are_mapped_without_redaction(image_url):
+    captured = {}
+
+    def transport(url, payload, key):
+        captured.update(payload)
+        return {"choices": [{"message": {"content": "seen"}}], "usage": {}}
+
+    parts = [
+        {"type": "text", "text": "describe this"},
+        {"type": "image_url", "image_url": {"url": image_url}},
+    ]
+    model = OpenAICompatibleModel(base_url="https://x/v1", api_key="k", model="vision",
+                                  transport=transport)
+    events = asyncio.run(_collect(model.complete(ModelRequest([{"role": "user", "content": parts}]))))
+    assert events[0].text == "seen"
+    assert captured["messages"][0]["content"] is parts
+
+
+def test_explicitly_non_visual_model_rejects_image_parts_without_echoing_data():
+    secret_data = "data:image/png;base64,DO_NOT_ECHO"
+    model = OpenAICompatibleModel(base_url="https://x/v1", api_key="k", model="text",
+                                  supports_vision=False)
+    with pytest.raises(VisionNotSupported, match="does not support image") as exc_info:
+        asyncio.run(_collect(model.complete(ModelRequest([
+            {"role": "user", "content": [{"type": "image_url", "image_url": {"url": secret_data}}]}
+        ]))))
+    assert secret_data not in str(exc_info.value)
+
+
+def test_image_tool_history_does_not_leak_images_keys_or_binary_to_journal(monkeypatch, capsys):
+    secret_key = "provider-key-never-log"
+    image_data = "data:image/png;base64,PRIVATE_BYTES"
+    responses = [
+        {"choices": [{"message": {"tool_calls": [{"id": "call_image", "type": "function",
+            "function": {"name": "lookup", "arguments": "{\"value\": \"image\"}"}}]}}], "usage": {}},
+        {"choices": [{"message": {"content": "done"}}], "usage": {}},
+    ]
+
+    @tool(side_effect="read")
+    async def lookup(value: str) -> str:
+        """Look up a value."""
+        return value
+
+    def transport(url, payload, key):
+        return responses.pop(0)
+
+    model = OpenAICompatibleModel(base_url="https://x/v1", api_key=secret_key, model="vision",
+                                  transport=transport)
+    agent = simple_agent(model=model, tools=[lookup], budget=Budget(steps=5))
+    agent.loop.messages.append({"role": "user", "content": [
+        {"type": "text", "text": "use lookup"},
+        {"type": "image_url", "image_url": {"url": image_data}},
+    ]})
+    assert asyncio.run(agent.run("continue")).output == "done"
+    assert any(message.get("tool_calls") for message in agent.loop.messages)
+    serialized = json.dumps(agent.loop.journal.snapshot(), default=str)
+    assert "PRIVATE_BYTES" not in serialized and secret_key not in serialized
+    output = capsys.readouterr()
+    assert "PRIVATE_BYTES" not in output.out + output.err
+    assert secret_key not in output.out + output.err
 
 
 MALFORMED_ARGS = '{"value": "ok"}, {"value": "ok"}]}'
