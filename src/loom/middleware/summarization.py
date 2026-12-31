@@ -31,7 +31,7 @@ class SummarizationMiddleware:
                            "Read history messages offloaded by summarization, by key.",
                            read_offloaded_history, side_effect="read",
                            schema={"type": "object", "properties": {"key": {"type": "string"}},
-                                   "required": ["key"]})]
+                                   "required": ["key"]}, preserve_context=True)]
 
     def _estimate(self, messages): return sum(len(str(m.get("content", ""))) for m in messages)
 
@@ -41,11 +41,43 @@ class SummarizationMiddleware:
         if limit is None: limit = self.max_messages * 200
         if len(request.messages) <= self.max_messages and self._estimate(request.messages) <= limit:
             return await call(request)
-        protected = [m for m in request.messages if m.get("role") == "system" or str(m.get("content", "")).startswith("[loom:")]
-        first_user = next((m for m in request.messages if m.get("role") == "user"), None)
-        if first_user is not None and first_user not in protected: protected.append(first_user)
-        tail = request.messages[-self.tail_messages:] if self.tail_messages else []
-        middle = [m for m in request.messages if m not in protected and m not in tail]
+        messages = request.messages
+        protected = [m for m in messages if (
+            m.get("role") == "system"
+            or str(m.get("content", "")).startswith("[loom:")
+            or (m.get("compression_protected", False) and m.get("role") != "tool")
+        )]
+        first_user = next((m for m in messages if m.get("role") == "user"), None)
+        if first_user is not None and all(first_user is not item for item in protected):
+            protected.append(first_user)
+
+        tail_start = len(messages) - self.tail_messages if self.tail_messages else len(messages)
+        tail_start = max(0, tail_start)
+        while tail_start < len(messages) and messages[tail_start].get("role") == "tool":
+            call_id = messages[tail_start].get("tool_call_id")
+            call_index = next((index for index in range(tail_start - 1, -1, -1)
+                               if messages[index].get("role") == "assistant"
+                               and any(call.get("id") == call_id
+                                       for call in messages[index].get("tool_calls", []))), None)
+            if call_index is None:
+                tail_start += 1
+            else:
+                tail_start = call_index
+                break
+        for message in messages:
+            if message.get("role") != "tool" or not message.get("compression_protected", False):
+                continue
+            call_id = message.get("tool_call_id")
+            call_index = next((index for index, candidate in enumerate(messages)
+                               if candidate.get("role") == "assistant"
+                               and any(call.get("id") == call_id
+                                       for call in candidate.get("tool_calls", []))), None)
+            if call_index is not None:
+                tail_start = min(tail_start, call_index)
+        protected_ids = {id(message) for message in protected}
+        tail = [message for message in messages[tail_start:] if id(message) not in protected_ids]
+        retained = protected_ids | {id(message) for message in tail}
+        middle = [message for message in messages if id(message) not in retained]
         if not middle: return await call(request)
         try:
             if self.summarizer:
