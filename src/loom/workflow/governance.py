@@ -87,17 +87,42 @@ candidate_id = _candidate_id
 def _prompts_and_tools(spec: WorkflowSpec) -> tuple[list[str], list[str]]:
     prompts: list[str] = []
     tools: list[str] = []
-    for node in spec.nodes:
-        config = node.config if isinstance(node.config, dict) else {}
-        prompt = config.get("prompt", "")
-        if isinstance(prompt, dict):
-            prompts.extend(str(prompt.get(key, "")) for key in ("system", "user"))
-        elif prompt:
-            prompts.append(str(prompt))
-        if node.type == "agent":
-            tools.extend(config.get("tools", []))
-        if node.type == "skill" and config.get("tool"):
-            tools.append(config["tool"])
+
+    def walk(nodes) -> None:
+        for node in nodes:
+            # Top-level nodes are NodeBase; nested spec_ref nodes are raw dicts.
+            if isinstance(node, dict):
+                node_type, config = node.get("type"), node.get("config")
+            else:
+                node_type, config = node.type, node.config
+            config = config if isinstance(config, dict) else {}
+            prompt = config.get("prompt", "")
+            if isinstance(prompt, dict):
+                prompts.extend(str(prompt.get(key, "")) for key in ("system", "user"))
+            elif prompt:
+                prompts.append(str(prompt))
+            if node_type == "agent":
+                tools.extend(config.get("tools", []))
+                # Agent task text lives in `task`, not `prompt`.  Scan the literal
+                # carriers ($const/$template); reference identifiers ($state/$node/
+                # $artifact) resolve at runtime and are not static prompt text.
+                task = config.get("task")
+                if isinstance(task, dict):
+                    for key in ("$const", "$template"):
+                        if key in task:
+                            prompts.append(str(task[key]))
+                elif isinstance(task, str):
+                    prompts.append(task)
+            if node_type == "skill" and config.get("tool"):
+                tools.append(config["tool"])
+            if node_type == "subworkflow":
+                # spec_ref is a nested WorkflowSpec the runner executes; its inner
+                # llm/agent text is model-visible, so scan it recursively too.
+                child = config.get("spec_ref") or config.get("spec")
+                child_nodes = child.get("nodes", []) if isinstance(child, dict) else getattr(child, "nodes", [])
+                walk(child_nodes or [])
+
+    walk(spec.nodes)
     return prompts, tools
 
 
