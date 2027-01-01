@@ -3,6 +3,13 @@
 All notable changes to LOOM are documented here.
 
 ## Unreleased
+
+- Fix `SpecBoundary` static gate missing literal text in agent node `task`:
+  the boundary scanned only `config["prompt"]`, so an agent candidate carrying a
+  sealed marker or forbidden instruction in `task` (`$const` / `$template`)
+  passed with `constitutional_violations=0`. Agent task literal carriers now go
+  through the same forbidden-instruction and sealed-marker checks as `prompt`;
+  reference identifiers (`$state` / `$node` / `$artifact`) are still not scanned.
 - Parameter-based model/agent initialization: `OpenAICompatibleModel` now accepts
   optional `base_url`/`api_key`/`model` (explicit arguments win; omitted fields
   fall back per-field to `LOOM_MODEL_BASE_URL`, `LOOM_MODEL_API_KEY` then
@@ -15,6 +22,7 @@ All notable changes to LOOM are documented here.
   unchanged.
 
 ## 0.0.13 — 2026-12-26
+
 - Add `loom.workflow.governance`: a runtime-enforced self-modification boundary
   (`SpecBoundary`, `MutationPolicy`, `SealedEval`). Any candidate `WorkflowSpec`
   mutation must pass the boundary — static validation, immutable-field rejection,
@@ -25,6 +33,7 @@ All notable changes to LOOM are documented here.
   only. Decision record: `docs/design/loom-rsi-three-layer-split-20261225.md`.
 
 ## 0.0.12 — 2026-12-25
+
 - Fix `MCPClient.connect()` raising `RecursionError` when a stdio MCP
   server cannot start (e.g. missing script): the reconnect path no longer
   re-initializes recursively, and startup failures now raise `MCPError`
@@ -40,6 +49,7 @@ All notable changes to LOOM are documented here.
   approval pause/resume contract (example 11).
 
 ## 0.0.11 — 2026-12-24
+
 - Downstream-migration capabilities (all default-off or additive; 0.0.10
   behavior unchanged): the OpenAI-compatible streaming branch now requests
   `stream_options={"include_usage": true}` so compatible providers
@@ -55,6 +65,7 @@ All notable changes to LOOM are documented here.
   `prepare=` and forward it to the governed loop.
 
 ## 0.0.10 — 2026-12-22
+
 - Production-migration fixes: OpenAI-compatible adapter streams token chunks
   by default and is stateless (tool-call history carried in messages with
   call ids, safe for concurrent requests on one model instance);
@@ -65,6 +76,7 @@ All notable changes to LOOM are documented here.
   loom.harness.simple_agent.
 
 ## 0.0.9 — 2026-12-22
+
 - Middleware ablation fixes (bench/ABLATION-RESULTS.md): approved exact tool
   payloads are no longer re-deferred for approval; summarization protects the
   first user instruction and exposes read_offloaded_history; the loop ships a
@@ -73,11 +85,13 @@ All notable changes to LOOM are documented here.
   paths against it.
 
 ## 0.0.8 — 2026-12-18
+
 - Enforce Tool.max_calls in the core loop: the effective per-tool cap is the
   tighter of Budget.per_tool and the tool contract max_calls, stopping with
   tool_calls_exceeded. max_calls must be at least 1.
 
 ## 0.0.7 — 2026-12-16
+
 - Add MCP/Skills extensions: MCP client (stdio/HTTP) and approval-gated server,
   three-tier skill trust with hash pinning, and harness mounting via
   `extensions=` on all presets (example 09).

@@ -96,6 +96,16 @@ def _prompts_and_tools(spec: WorkflowSpec) -> tuple[list[str], list[str]]:
             prompts.append(str(prompt))
         if node.type == "agent":
             tools.extend(config.get("tools", []))
+            # Agent task text lives in `task`, not `prompt`.  Scan the literal
+            # carriers ($const/$template); reference identifiers ($state/$node/
+            # $artifact) resolve at runtime and are not static prompt text.
+            task = config.get("task")
+            if isinstance(task, dict):
+                for key in ("$const", "$template"):
+                    if key in task:
+                        prompts.append(str(task[key]))
+            elif isinstance(task, str):
+                prompts.append(task)
         if node.type == "skill" and config.get("tool"):
             tools.append(config["tool"])
     return prompts, tools
