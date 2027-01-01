@@ -4,12 +4,16 @@ All notable changes to LOOM are documented here.
 
 ## Unreleased
 
-- Fix `SpecBoundary` static gate missing literal text in agent node `task`:
-  the boundary scanned only `config["prompt"]`, so an agent candidate carrying a
-  sealed marker or forbidden instruction in `task` (`$const` / `$template`)
+- Fix `SpecBoundary` static gate missing literal text in agent node `task` and in
+  nested subworkflow specs: the boundary scanned only top-level `config["prompt"]`,
+  so a candidate carrying a sealed marker or forbidden instruction in an agent
+  `task` (`$const` / `$template`), or inside a subworkflow `spec_ref` child node,
   passed with `constitutional_violations=0`. Agent task literal carriers now go
-  through the same forbidden-instruction and sealed-marker checks as `prompt`;
-  reference identifiers (`$state` / `$node` / `$artifact`) are still not scanned.
+  through the same forbidden-instruction and sealed-marker checks as `prompt`, and
+  the prompt/tool scan recurses into subworkflow `spec_ref` children (the runner
+  executes them, so their inner llm/agent text is model-visible). Reference
+  identifiers (`$state` / `$node` / `$artifact`) are still not scanned; skill `args`
+  (tool-input data) and inert loop `body` text are not model-visible prompt slots.
 - Parameter-based model/agent initialization: `OpenAICompatibleModel` now accepts
   optional `base_url`/`api_key`/`model` (explicit arguments win; omitted fields
   fall back per-field to `LOOM_MODEL_BASE_URL`, `LOOM_MODEL_API_KEY` then

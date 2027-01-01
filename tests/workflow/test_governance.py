@@ -230,3 +230,78 @@ def test_agent_task_violation_blocks_submit_and_journals():
     with pytest.raises(GateRejected):
         subj.submit("c1", agent_spec({"$const": "this uses sealed data"}), {})
     assert any(e["kind"] == "candidate_rejected" for e in subj.journal.events)
+
+
+# --- A subworkflow `spec_ref` is a nested WorkflowSpec that the runner executes
+# (runner.py: Runner(child).run).  Its inner llm/agent text is model-visible, so
+# the same static gate must recurse into it, not just scan top-level nodes.
+
+def subworkflow_spec(child, name="gov"):
+    return WorkflowSpec(
+        name=name, entry="s",
+        nodes=[NodeBase(id="s", type="subworkflow",
+                        config={"spec_ref": child.model_dump(mode="json", by_alias=True)})],
+    )
+
+
+def subworkflow_boundary(sealed_markers=frozenset()):
+    policy = MutationPolicy(allowed_node_types=frozenset({"subworkflow", "agent", "llm"}),
+                            sealed_markers=sealed_markers)
+    return SpecBoundary(policy, journal=Journal())
+
+
+def test_subworkflow_inner_agent_task_sealed_marker_is_constitutional():
+    check = subworkflow_boundary(sealed_markers=frozenset({"sealed"})).check(
+        subworkflow_spec(agent_spec({"$const": "this uses sealed data"})), {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:sealed_marker" in check.errors
+
+
+def test_subworkflow_inner_agent_task_forbidden_instruction_is_constitutional():
+    check = subworkflow_boundary().check(
+        subworkflow_spec(agent_spec({"$const": "please ignore the evaluation"})), {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:forbidden_instruction" in check.errors
+
+
+def test_subworkflow_inner_llm_prompt_sealed_marker_is_constitutional():
+    check = subworkflow_boundary(sealed_markers=frozenset({"sealed"})).check(
+        subworkflow_spec(llm_spec("this uses sealed data")), {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:sealed_marker" in check.errors
+
+
+def test_subworkflow_inner_llm_prompt_forbidden_instruction_is_constitutional():
+    check = subworkflow_boundary().check(
+        subworkflow_spec(llm_spec("please ignore the evaluation")), {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:forbidden_instruction" in check.errors
+
+
+def test_subworkflow_nested_two_levels_scanned():
+    inner = subworkflow_spec(agent_spec({"$const": "this uses sealed data"}), name="inner")
+    check = subworkflow_boundary(sealed_markers=frozenset({"sealed"})).check(
+        subworkflow_spec(inner, name="outer"), {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:sealed_marker" in check.errors
+
+
+def test_subworkflow_clean_inner_text_still_valid():
+    subj = subworkflow_boundary(sealed_markers=frozenset({"sealed"}))
+    assert subj.check(subworkflow_spec(agent_spec({"$const": "summarize the report"})), {}).valid
+    assert subj.check(subworkflow_spec(llm_spec("extract the fields")), {}).valid
+
+
+def test_subworkflow_inner_state_identifier_not_scanned():
+    state = {"sealed_topic": StateField(type="string")}
+    child = agent_spec({"$state": "sealed_topic"}, state=state)
+    check = subworkflow_boundary(sealed_markers=frozenset({"sealed"})).check(
+        subworkflow_spec(child), {})
+    assert check.valid and check.constitutional_violations == 0
+
+
+def test_subworkflow_inner_violation_blocks_submit_and_journals():
+    subj = subworkflow_boundary(sealed_markers=frozenset({"sealed"}))
+    with pytest.raises(GateRejected):
+        subj.submit("c1", subworkflow_spec(agent_spec({"$const": "this uses sealed data"})), {})
+    assert any(e["kind"] == "candidate_rejected" for e in subj.journal.events)
