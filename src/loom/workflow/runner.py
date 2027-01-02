@@ -325,10 +325,14 @@ class Runner:
                         return {"error": {"code": "model_exhausted"}, "terminal": True}
                     return {"text": "".join(event.text for event in events if event.kind == "text")}
                 if node.type == "agent" and hasattr(value, "run"):
-                    task = config.get("task", "")
-                    if isinstance(task, dict):
-                        task = task.get("$state", task)
-                    result = await value.run(str(state.get(task, task)))
+                    # task is a ValueRef; resolve every legal shape ($const /
+                    # $template / $state / $node / $artifact) with the shared
+                    # resolver, exactly like node.inputs. The old path only
+                    # special-cased $state and handed any other dict to
+                    # state.get(...) as a key -> TypeError: unhashable type.
+                    task = resolve_ref(config.get("task", ""), state=state.snapshot(),
+                                       inputs=inputs, outputs=outcomes or {})
+                    result = await value.run(str(task))
                     return {"text": result.output} if hasattr(result, "output") else result
                 if node.type == "skill" and hasattr(value, "call"):
                     args = config.get("args", {})

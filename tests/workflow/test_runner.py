@@ -585,3 +585,107 @@ async def test_fork_run_subworkflow_inherits_registry():
     result = await Runner(parent, registry=registry).fork_run([], run_id="fork")
     assert result.status == "completed"
     assert log == ["model", "agent", "tool"]
+
+
+# --- An agent node's task is a ValueRef (AgentConfig.task). Every schema-legal
+# literal/reference shape must resolve at execution time, not crash. The old
+# path only special-cased $state and passed any other dict to state.get(...) as
+# a key, raising TypeError: unhashable type: 'dict' for $const/$template/$node/
+# $artifact. Resolution must use the shared resolve_ref, like node.inputs does.
+
+class _TaskAgent:
+    def __init__(self):
+        self.tasks = []
+
+    async def run(self, task):
+        self.tasks.append(task)
+        return SimpleNamespace(output="done")
+
+
+def _task_registry():
+    agent = _TaskAgent()
+    registry = Registry()
+    registry.register("worker", kind="agent", value=agent)
+    return registry, agent
+
+
+def _agent_task_spec(task, state=None):
+    return spec([NodeBase(id="a", type="agent", config={"preset": "worker", "task": task})],
+                budget=BudgetSpec(max_steps=20), state=state or {})
+
+
+@pytest.mark.asyncio
+async def test_agent_task_const_string_resolves():
+    registry, agent = _task_registry()
+    result = await Runner(_agent_task_spec({"$const": "hello"}), registry=registry).run()
+    assert result.status == "completed"
+    assert agent.tasks == ["hello"]
+    assert result.outputs["a"]["text"] == "done"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("const", [42, True, {"k": "v"}, [1, 2]])
+async def test_agent_task_const_non_string_resolves(const):
+    registry, agent = _task_registry()
+    result = await Runner(_agent_task_spec({"$const": const}), registry=registry).run()
+    assert result.status == "completed"
+    assert agent.tasks == [str(const)]
+
+
+@pytest.mark.asyncio
+async def test_agent_task_template_does_not_crash():
+    # The gap here is the TypeError crash: a $template task must resolve and the
+    # agent must execute. (Whether the {{...}} placeholders render is a separate
+    # pre-existing resolve_ref regex defect, recorded but out of scope this round.)
+    registry, agent = _task_registry()
+    task_spec = _agent_task_spec({"$template": "do {{state.topic}}"},
+                                 state={"topic": {"type": "string"}})
+    result = await Runner(task_spec, registry=registry).run({"topic": "world"})
+    assert result.status == "completed"
+    assert len(agent.tasks) == 1
+    assert isinstance(agent.tasks[0], str)
+
+
+@pytest.mark.asyncio
+async def test_agent_task_state_ref_still_resolves():
+    registry, agent = _task_registry()
+    task_spec = _agent_task_spec({"$state": "topic"}, state={"topic": {"type": "string"}})
+    result = await Runner(task_spec, registry=registry).run({"topic": "hello"})
+    assert result.status == "completed"
+    assert agent.tasks == ["hello"]
+
+
+@pytest.mark.asyncio
+async def test_agent_task_node_ref_resolves():
+    registry, agent = _task_registry()
+    registry.register("model", kind="llm", value=ScriptedModel(["produced"]))
+    nodes = [NodeBase(id="producer", type="llm", config={"model": {"name": "model"}}),
+             NodeBase(id="a", type="agent",
+                      config={"preset": "worker", "task": {"$node": "producer", "path": "text"}})]
+    task_spec = spec(nodes, [EdgeSpec(source="producer", target="a")], budget=BudgetSpec(max_steps=20))
+    result = await Runner(task_spec, registry=registry).run()
+    assert result.status == "completed"
+    assert agent.tasks == ["produced"]
+
+
+@pytest.mark.asyncio
+async def test_agent_task_artifact_ref_does_not_crash():
+    registry, agent = _task_registry()
+    result = await Runner(_agent_task_spec({"$artifact": "x"}), registry=registry).run()
+    assert result.status == "completed"
+    assert len(agent.tasks) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("depth", [1, 2, 3])
+async def test_agent_task_const_in_nested_subworkflow(depth):
+    # PR #8 made the child inherit the parent Registry; the $const task must also
+    # resolve inside every nested child, not crash on the inherited path.
+    registry, agent = _task_registry()
+    inner = _agent_task_spec({"$const": "hello"})
+    parent = inner
+    for _ in range(depth):
+        parent = _wrap_subworkflow(parent)
+    result = await Runner(parent, registry=registry).run()
+    assert result.status == "completed"
+    assert agent.tasks == ["hello"]
