@@ -22,7 +22,7 @@ from .checkpoint import CheckpointCorruptError, MemoryCheckpointStore, checkpoin
 from .expr import compile_expr
 from .journal import Journal
 from .registry import Registry
-from .state import build_state
+from .state import StateStore, build_state
 from .values import resolve_ref
 
 
@@ -374,15 +374,87 @@ class Runner:
         if node.type == "loop":
             limit = int(config.get("max_rounds", config.get("max_iterations", 1)))
             body = config.get("body")
-            rounds = 0
-            while rounds < limit:
-                rounds += 1
-                if callable(body):
+            carry = list(config.get("carry", []) or [])
+            if callable(body):
+                # Runtime-only convenience: a callable cannot be canonicalized
+                # into a spec hash, so declarative bodies are the portable form.
+                rounds = 0
+                while rounds < limit:
+                    rounds += 1
                     value = body(state.snapshot(), rounds)
                     if hasattr(value, "__await__"): value = await value
                     if isinstance(value, dict): state.apply(value)
-                if config.get("until") and self._condition(config["until"], state, inputs, node): break
-            return {"rounds": rounds}
+                    if config.get("until") and self._condition(config["until"], state, inputs, node): break
+                return {"rounds": rounds}
+            # Declarative body (IR design §5.3 SubgraphRef): an embedded
+            # WorkflowSpec or a registered workflow name. The subgraph runs in
+            # an isolated frame each round; only declared carry fields cross
+            # rounds and are written back to the parent at loop completion.
+            from .spec import WorkflowSpec
+            child_spec = None
+            if isinstance(body, str) and body:
+                cap = self.registry.get(body, "workflow")
+                if cap is None:
+                    return {"error": {"code": "unregistered_capability", "kind": "workflow", "name": body}, "terminal": True}
+                body = cap.value
+            if isinstance(body, WorkflowSpec):
+                child_spec = body
+            elif isinstance(body, dict) and body:
+                child = dict(body)
+                child["state"] = {name: ({key: value for key, value in field.items() if key != "schema_"}
+                                         if isinstance(field, dict) else field)
+                                  for name, field in child.get("state", {}).items()}
+                try:
+                    child_spec = WorkflowSpec.model_validate(child)
+                except Exception as exc:
+                    return {"error": {"code": "invalid_loop_body", "message": str(exc)}, "terminal": True}
+            elif body not in (None, {}):
+                return {"error": {"code": "invalid_loop_body",
+                                  "message": f"unsupported loop body shape: {type(body).__name__}"}, "terminal": True}
+            if child_spec is not None:
+                report = child_spec.validate(self.registry)
+                if not report.valid:
+                    return {"error": {"code": "invalid_loop_body",
+                                      "message": "; ".join(f"{i.code}: {i.message}" for i in report.errors)}, "terminal": True}
+            reducers = {name: field.reducer for name, field in self.spec.state.items()}
+            rounds = 0
+            carried: dict[str, Any] = {}
+            while rounds < limit:
+                rounds += 1
+                if child_spec is not None:
+                    view = StateStore({**state.snapshot(), **carried}, reducers)
+                    child_budget = node.budget or child_spec.budget
+                    ledger = self._active_ledger
+                    envelope = {}
+                    if child_budget is not None:
+                        for resource, field_name in (("steps", "max_steps"), ("tokens", "max_tokens"),
+                                                     ("cost", "max_cost_usd"), ("wall_s", "max_wall_s")):
+                            value = getattr(child_budget, field_name, None)
+                            if value is not None: envelope[resource] = value
+                    if envelope:
+                        ledger.reserve(envelope, node.id)
+                        self._active_journal.append("budget_reserved", node_id=node.id, amount=envelope, scope="child")
+                    child_run_id = f"loop:{self._active_run_id}:{node.id}:r{rounds}"
+                    result = await Runner(child_spec, self.store, executor, self.registry).run(
+                        view.snapshot(), run_id=child_run_id, budget_override=child_budget)
+                    actual = dict((result.budget or {}).get("used", {}))
+                    if actual:
+                        ledger.settle(actual, node.id)
+                        self._active_journal.append("budget_settled", node_id=node.id, amount=actual, scope="child")
+                    if envelope:
+                        unused = {r: v - actual.get(r, 0) for r, v in envelope.items() if v - actual.get(r, 0) > 0}
+                        if unused:
+                            ledger.release(unused, node.id)
+                            self._active_journal.append("budget_released", node_id=node.id, amount=unused, scope="child")
+                    if result.status != "completed":
+                        return {"status": result.status, "child_status": result.status, "state": result.state,
+                                "budget": result.budget, "error": result.stop_reason, "rounds": rounds}
+                    for key in carry:
+                        if key in result.state: carried[key] = result.state[key]
+                if config.get("until"):
+                    view = StateStore({**state.snapshot(), **carried}, reducers)
+                    if self._condition(config["until"], view, inputs, node): break
+            return {"rounds": rounds, "writes": carried}
         if node.type == "subworkflow":
             child = config.get("spec_ref") or config.get("spec")
             if isinstance(child, dict):

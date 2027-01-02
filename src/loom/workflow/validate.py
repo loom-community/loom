@@ -142,6 +142,12 @@ def validate(spec, registry: Registry | None = None) -> ValidationResult:
             if ref and registry.get(ref, "agent") is None: error("registry", f"unregistered agent: {ref}")
         if config is not None and node.type == "human" and config.get("expires_s") is None: warning("human_wait", f"human node may wait forever: {node.id}")
         if config is not None and node.type == "loop" and (not isinstance(config.get("max_rounds", 1), int) or config.get("max_rounds", 1) < 1): error("finite_loop", f"loop must have positive max_rounds: {node.id}")
+        if config is not None and node.type == "loop":
+            # Carry fields cross rounds and are written back to the parent, so
+            # they must be declared state and respect the node's writes bound.
+            for key in config.get("carry", []) or []:
+                if key not in state_names: error("state_field", f"unknown carry state field: {key}", f"nodes.{node.id}.carry")
+                elif node.writes and key not in node.writes: error("state_field", f"carry field not in node writes: {key}", f"nodes.{node.id}.carry")
         if config is not None and node.type == "gate" and config.get("max_retries", 0) < 0: error("finite_gate", f"gate max_retries must be non-negative: {node.id}")
         if node.retry and node.retry.max_attempts < 1: error("finite_retry", f"retry max_attempts must be positive: {node.id}")
     # Nested subworkflow child specs receive the same validation as the parent

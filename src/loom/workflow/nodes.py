@@ -146,6 +146,16 @@ class ParallelConfig(BaseModel):
         return self
 
 class LoopConfig(BaseModel):
+    """Bounded loop container (IR design §5.3/§6.5/§9.6).
+
+    ``body`` is a SubgraphRef: an embedded ``WorkflowSpec`` dump (dict) or a
+    registered workflow name (str, registry kind ``workflow``). The body runs in
+    an isolated frame once per round; only ``carry`` fields cross rounds and are
+    written back to the parent state when the loop completes. ``until`` is
+    evaluated against the parent state (plus carried fields) at the end of each
+    round. An empty ``{}`` body counts rounds without executing a subgraph.
+    Invalid body shapes fail closed rather than silently succeeding.
+    """
     model_config = ConfigDict(extra="forbid")
     body: dict[str, Any] | str = {}
     max_rounds: int = 1
