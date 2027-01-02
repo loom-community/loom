@@ -21,6 +21,12 @@ All notable changes to LOOM are documented here.
   `spec.metadata` and `spec.extensions` (never read by the runner; opaque spec
   hash only), llm prompt-slot `$artifact` / `$const` dicts without `user`
   (render as empty prompt text), and agent inputs keys other than `task`.
+- Add a minimal literal-brace escape to `$template`: previously there was no way
+  to output a literal `{{` (any `{{...}}` was interpolated). A backslash now escapes
+  the two delimiters and itself — `\{{` → `{{`, `\}}` → `}}`, `\\` → `\` — emitted
+  verbatim and never re-interpolated; only these three are escapes, any other
+  backslash stays literal. Unescaped `{{path}}` / `{{path | json}}` behavior is
+  unchanged. Design §6.3 updated to document the convention (none was promised before).
 - Implement the `{{path | json}}` template filter promised by design §6.3 but
   previously unimplemented (it silently rendered `""`, as did any unknown filter).
   `| json` now serializes the resolved value with
