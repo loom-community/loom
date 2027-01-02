@@ -136,3 +136,51 @@ def test_multiple_filters_rejected():
 def test_json_filter_sort_keys_deterministic():
     val = {"z": 1, "a": 2, "m": 3}
     assert render("{{state.obj | json}}", state={"obj": val}) == '{"a": 2, "m": 3, "z": 1}'
+
+
+# --- literal-brace escaping ---------------------------------------------------
+# Convention (stated, pinned here): a backslash escapes the two delimiters and
+# itself — \{{ -> {{, \}} -> }}, \\ -> \. Only these three are escapes; any other
+# backslash stays literal. Escaped delimiters are emitted verbatim and never
+# re-interpolated. No escape convention was promised by design §6.3; this is the
+# minimal addition that does not conflict with {{path}} / {{path | json}}.
+
+
+def test_escape_open_brace_literal():
+    assert render(r"\{{") == "{{"
+
+
+def test_escape_close_brace_literal():
+    assert render(r"\}}") == "}}"
+
+
+def test_escaped_placeholder_not_substituted():
+    assert render(r"\{{state.x}}", state={"x": "VAL"}) == "{{state.x}}"
+
+
+def test_escaped_backslash_then_placeholder():
+    assert render(r"\\{{state.x}}", state={"x": "VAL"}) == "\\VAL"
+
+
+def test_escaped_backslash_literal():
+    assert render(r"\\") == "\\"
+
+
+def test_unescaped_placeholder_unchanged():
+    assert render("{{state.x}}", state={"x": "VAL"}) == "VAL"
+
+
+def test_escape_mixed_with_json_filter():
+    assert render(r"literal \{{ and {{state.obj | json}}", state={"obj": {"a": 1}}) == 'literal {{ and {"a": 1}'
+
+
+def test_escape_with_missing_key():
+    assert render(r"\{{ {{state.absent}}") == "{{ "
+
+
+def test_lone_backslash_non_special_literal():
+    assert render(r"\n \x") == "\\n \\x"
+
+
+def test_escape_plain_text_unchanged():
+    assert render("no braces here") == "no braces here"
