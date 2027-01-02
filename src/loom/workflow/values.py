@@ -54,12 +54,18 @@ def resolve_ref(ref: Any, *, state: dict[str, Any], inputs: dict[str, Any] | Non
         import re
         context = {**(inputs or {}), **state}
         def _lookup(m):
+            # Escape branch: \{{ -> {{, \}} -> }}, \\ -> \ (emitted verbatim,
+            # never re-interpolated). Only these three are escapes; any other
+            # backslash stays literal. No escape convention was promised by
+            # design §6.3; this is the minimal non-conflicting addition.
+            if m.group(1) is not None:
+                return m.group(1)
             # {{path}} / {{path | json}} over the documented state. / inputs.
             # namespaces (design §6.3); strip one namespace prefix, look up in
             # the merged context, missing -> "". No filter -> str(); `| json` ->
             # json.dumps(value, ensure_ascii=False, sort_keys=True). Any other
             # filter name raises ValueError (explicit, not silently swallowed).
-            path, sep, filt = m.group(1).partition("|")
+            path, sep, filt = m.group(2).partition("|")
             path = path.strip()
             for prefix in ("state.", "inputs."):
                 if path.startswith(prefix):
@@ -72,7 +78,7 @@ def resolve_ref(ref: Any, *, state: dict[str, Any], inputs: dict[str, Any] | Non
             if filt == "json":
                 return json.dumps(value, ensure_ascii=False, sort_keys=True)
             raise ValueError(f"unknown template filter: {filt!r}")
-        return re.sub(r"\{\{\s*([^}]+?)\s*\}\}", _lookup, raw["$template"])
+        return re.sub(r"\\(\{\{|\}\}|\\)|\{\{\s*([^}]+?)\s*\}\}", _lookup, raw["$template"])
     if "$node" in raw:
         value = (outputs or {}).get(raw["$node"])
         for part in raw.get("path", "").split(".") if raw.get("path") else []:

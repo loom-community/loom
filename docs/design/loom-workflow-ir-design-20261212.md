@@ -249,13 +249,17 @@ class StateField(BaseModel):
 "inputs": {
   "query":    {"$state": "user_query"},              // 状态字段引用（支持点路径 a.b.c）
   "limit":    {"$const": 20},                        // 常量
-  "prompt":   {"$template": "分析 {{state.topic}}，上限 {{inputs.limit}}"},  // 模板
+  "prompt":   {"$template": "分析 {{state.topic}}，上限 {{inputs.limit}}"},  // 模板；inputs.limit 读运行级入参 limit（§6.1），非上方兄弟映射 limit
   "history":  {"$node": "search", "path": "results"} // 上游节点输出直引（绕过 state，画布连线语义）
 }
 ```
 
 - `$node` 直引对应画布上节点间的数据连线；它在静态校验时要求 source 是 target 的祖先（拓扑可达），运行期从 journal 的节点输出快照取值。
 - 模板语法极简：`{{path}}` 插值 + `{{path | json}}` 过滤器，无逻辑、无循环。复杂拼装写 rule 节点。
+  命名空间为 `state.` / `inputs.`（合并上下文 lookup，缺失键渲染空串，非字符串经 `str()`）；
+  `| json` 以 `json.dumps(value, ensure_ascii=False, sort_keys=True)` 序列化，未知过滤器显式报错。
+  字面花括号用反斜杠转义：`\{{` → `{{`、`\}}` → `}}`、`\\` → `\`（仅此三种转义，其余反斜杠保持字面）。
+- 模板命名空间：`state.` 取 state 字段；`inputs.` 取**运行级入参契约**（§6.1，运行开始校验后写入 state 同名字段），**不是**节点自身的兄弟映射 inputs；节点输出经 `$node` 引用。兄弟映射输入不构成模板命名空间，`{{inputs.X}}` 与 `{{state.X}}` 对运行级入参 X 等价（入参已写入 state）。
 - outputs 映射把节点输出字段写入 state；未映射的输出只进 journal（可被 $node 引用），不污染状态。
 
 ### 6.4 Artifact 引用

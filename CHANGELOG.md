@@ -26,6 +26,56 @@ All notable changes to LOOM are documented here.
   `parse_embedded_spec` helper for embedded child specs. The low-level `Runner`
   remains an unvalidated executor for both parent and child alike; the boundary
   is the gate.
+- Fix loop nodes silently ignoring declarative bodies: the schema accepts
+  `loop.body` as a subgraph reference (IR design §5.3/§6.5/§9.6), but the runner
+  only executed callable bodies, so a schema-legal dict/str body completed with
+  `{"rounds": N}` while never running — no state writes, no child journal events.
+  A declarative body now executes as an isolated child subgraph once per round:
+  an embedded `WorkflowSpec` dump (dict) or a registered workflow name (str,
+  registry kind `workflow`). Only declared `carry` fields cross rounds and are
+  written back to the parent state at loop completion (journaled, and bounded by
+  the node's `writes` declaration); `until` is evaluated at the end of each round
+  against the parent state plus carried fields. Child budget usage rolls into the
+  parent ledger through a per-round envelope (reserved before execution, actual
+  settled, unused released), so parent hard limits stop the loop before dispatch.
+  A child that fails/stops/pauses propagates its status to the parent. Invalid
+  body shapes (non-spec dict, list, number, unregistered name) and statically
+  invalid child specs now fail closed with a terminal `invalid_loop_body` /
+  `unregistered_capability` error instead of silent success. Static validation
+  also rejects `carry` fields that are not declared state or exceed the node's
+  `writes`. Empty `{}` bodies and runtime callable bodies keep their prior
+  behavior (callables remain a non-serializable runtime convenience).
+- Extend the `SpecBoundary` static marker gate to the remaining model-visible
+  metadata/reference surfaces, classified by zero-key flow evidence
+  (`docs/design/loom-governance-marker-surfaces-20270102.md`, pinned by
+  `tests/workflow/test_marker_surface_flow.py`). Now scanned fail-closed:
+  agent `task` `$artifact` references (the runner stringifies the whole ref —
+  id, `media_type`, `sha256`, bytes — into the task text sent to the model),
+  agent `inputs["task"]` literal carriers (`$const` / `$template` / string),
+  and llm `inputs["prompt"]` literal carriers (resolved inputs override
+  `config["prompt"]`; a `$const` dict contributes its `user` field). Proven
+  unreachable surfaces are deliberately **not** scanned, with evidence and
+  regression pins instead: `$state` / `$node` identifiers (only resolved
+  runtime values reach the prompt, never the identifiers),
+  `config["model"]["name"]` (capability routing / request `model` field, never
+  `messages`; an unregistered name fails terminally before downstream nodes),
+  `spec.metadata` and `spec.extensions` (never read by the runner; opaque spec
+  hash only), llm prompt-slot `$artifact` / `$const` dicts without `user`
+  (render as empty prompt text), and agent inputs keys other than `task`.
+- Add a minimal literal-brace escape to `$template`: previously there was no way
+  to output a literal `{{` (any `{{...}}` was interpolated). A backslash now escapes
+  the two delimiters and itself — `\{{` → `{{`, `\}}` → `}}`, `\\` → `\` — emitted
+  verbatim and never re-interpolated; only these three are escapes, any other
+  backslash stays literal. Unescaped `{{path}}` / `{{path | json}}` behavior is
+  unchanged. Design §6.3 updated to document the convention (none was promised before).
+- Docs: clarify that the `$template` `inputs.` namespace is the **run-level input
+  contract** (design §6.1, written into state at run start), not a node's sibling
+  mapped inputs. The §6.3 example juxtaposed a sibling `limit: {$const: 20}` with
+  `{{inputs.limit}}`, which read as a sibling reference; the example comment and a
+  new namespace bullet now state that `{{inputs.X}}` resolves run-level inputs
+  (equivalently `{{state.X}}`, since inputs are written to state) and that sibling
+  mapped inputs are not a template namespace. **No behavior change** — this was
+  adjudicated not-a-defect; characterization tests pin the existing behavior.
 - Implement the `{{path | json}}` template filter promised by design §6.3 but
   previously unimplemented (it silently rendered `""`, as did any unknown filter).
   `| json` now serializes the resolved value with
@@ -65,8 +115,9 @@ All notable changes to LOOM are documented here.
   passed with `constitutional_violations=0`. Agent task literal carriers now go
   through the same forbidden-instruction and sealed-marker checks as `prompt`, and
   the prompt/tool scan recurses into subworkflow `spec_ref` children (the runner
-  executes them, so their inner llm/agent text is model-visible). Reference
-  identifiers (`$state` / `$node` / `$artifact`) are still not scanned; skill `args`
+  executes them, so their inner llm/agent text is model-visible). `$state` /
+  `$node` identifiers are still not scanned (runtime-resolved, never echoed);
+  `$artifact` task references are scanned by the entry above. Skill `args`
   (tool-input data) and inert loop `body` text are not model-visible prompt slots.
 - Parameter-based model/agent initialization: `OpenAICompatibleModel` now accepts
   optional `base_url`/`api_key`/`model` (explicit arguments win; omitted fields
