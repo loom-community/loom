@@ -52,7 +52,19 @@ def resolve_ref(ref: Any, *, state: dict[str, Any], inputs: dict[str, Any] | Non
     if "$template" in raw:
         import re
         context = {**(inputs or {}), **state}
-        return re.sub(r"\\{\\{\\s*([^}]+?)\\s*\\}\\}", lambda m: str(context.get(m.group(1).removeprefix("state."), "")), raw["$template"])
+        def _lookup(m):
+            # {{path}} over the documented state. / inputs. namespaces (design
+            # §6.3); strip one namespace prefix, look up in the merged context,
+            # missing -> "", non-string -> str(). The pattern needs single
+            # backslashes: doubled ones match literal backslashes, so no
+            # placeholder ever rendered.
+            key = m.group(1)
+            for prefix in ("state.", "inputs."):
+                if key.startswith(prefix):
+                    key = key[len(prefix):]
+                    break
+            return str(context.get(key, ""))
+        return re.sub(r"\{\{\s*([^}]+?)\s*\}\}", _lookup, raw["$template"])
     if "$node" in raw:
         value = (outputs or {}).get(raw["$node"])
         for part in raw.get("path", "").split(".") if raw.get("path") else []:

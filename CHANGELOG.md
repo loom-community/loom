@@ -4,6 +4,15 @@ All notable changes to LOOM are documented here.
 
 ## Unreleased
 
+- Fix `$template` placeholders never rendering: `resolve_ref`'s interpolation
+  regex used doubled backslashes (`r"\\{\\{..."`), which match literal backslashes,
+  so `{{...}}` was never substituted on any path (node `inputs` mappings and agent
+  `task`). The pattern now uses single backslashes and interpolates over the
+  documented `state.` / `inputs.` namespaces (design §6.3): one namespace prefix is
+  stripped, lookup is in the merged inputs+state context, a missing key renders as
+  `""` and non-strings are stringified with `str()`. Node outputs remain referenced
+  via `$node`, not a template namespace. The documented `{{path | json}}` filter is
+  still unimplemented (separate feature, unchanged).
 - Fix agent node execution crashing on a literal/reference `task`: the runner
   resolved `config["task"]` by special-casing only `$state` and passing any other
   dict to `state.get(...)` as a key, so a schema-legal `task` of `{"$const": ...}`,

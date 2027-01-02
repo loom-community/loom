@@ -633,17 +633,15 @@ async def test_agent_task_const_non_string_resolves(const):
 
 
 @pytest.mark.asyncio
-async def test_agent_task_template_does_not_crash():
-    # The gap here is the TypeError crash: a $template task must resolve and the
-    # agent must execute. (Whether the {{...}} placeholders render is a separate
-    # pre-existing resolve_ref regex defect, recorded but out of scope this round.)
+async def test_agent_task_template_renders():
+    # A $template task must resolve AND render its {{...}} placeholders (the
+    # resolve_ref regex defect that left them unrendered is fixed this round).
     registry, agent = _task_registry()
     task_spec = _agent_task_spec({"$template": "do {{state.topic}}"},
                                  state={"topic": {"type": "string"}})
     result = await Runner(task_spec, registry=registry).run({"topic": "world"})
     assert result.status == "completed"
-    assert len(agent.tasks) == 1
-    assert isinstance(agent.tasks[0], str)
+    assert agent.tasks == ["do world"]
 
 
 @pytest.mark.asyncio
@@ -689,3 +687,28 @@ async def test_agent_task_const_in_nested_subworkflow(depth):
     result = await Runner(parent, registry=registry).run()
     assert result.status == "completed"
     assert agent.tasks == ["hello"]
+
+
+@pytest.mark.asyncio
+async def test_node_inputs_template_renders():
+    # A $template mapped as a node input must render before execution and be
+    # recorded resolved in the journal (state. and inputs. namespaces).
+    nodes = [NodeBase(id="a", type="agent",
+                      inputs={"prompt": {"$template": "analyze {{state.topic}} limit {{inputs.limit}}"}})]
+    result = await Runner(spec(nodes, budget=BudgetSpec(max_steps=20))).run({"topic": "world", "limit": 20})
+    assert result.status == "completed"
+    event = next(e for e in result.events if e.get("kind") == "node_completed" and e.get("activation_id") == "a")
+    assert event["inputs"]["prompt"] == "analyze world limit 20"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("depth", [1, 2, 3])
+async def test_agent_task_template_renders_in_nested_subworkflow(depth):
+    registry, agent = _task_registry()
+    inner = _agent_task_spec({"$template": "do {{state.topic}}"}, state={"topic": {"type": "string"}})
+    parent = inner
+    for _ in range(depth):
+        parent = _wrap_subworkflow(parent)
+    result = await Runner(parent, registry=registry).run({"topic": "world"})
+    assert result.status == "completed"
+    assert agent.tasks == ["do world"]
