@@ -4,6 +4,18 @@ All notable changes to LOOM are documented here.
 
 ## Unreleased
 
+- Fix nested `subworkflow` child specs bypassing boundary validation: a parent
+  spec could pass `SpecBoundary.check` while embedding a child with unknown node
+  types, unreachable nodes, disallowed node types, or structure-limit violations,
+  and the child would execute. Static `validate()` now recurses into embedded
+  `spec_ref`/`spec` children (reporting violations under a prefixed
+  `nodes.<id>.spec_ref.…` path), and `SpecBoundary` applies `allowed_node_types`
+  and `max_nodes`/`max_edges` across the whole spec tree, so an invalid child is
+  rejected fail-closed even when the parent's own structure is legal (nesting
+  depths 1/2/3 covered; valid nested children unaffected). Added a shared
+  `parse_embedded_spec` helper for embedded child specs. The low-level `Runner`
+  remains an unvalidated executor for both parent and child alike; the boundary
+  is the gate.
 - Implement the `{{path | json}}` template filter promised by design §6.3 but
   previously unimplemented (it silently rendered `""`, as did any unknown filter).
   `| json` now serializes the resolved value with
