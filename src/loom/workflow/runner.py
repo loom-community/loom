@@ -510,7 +510,7 @@ class Runner:
                     if change:
                         delta[resource] = change
                 for resource, change in delta.items():
-                    ledger.settle({resource: change}, node.id)
+                    ledger.settle({resource: change}, node.id, check_reserved=False)
                     alloc["settled"][resource] = alloc["settled"].get(resource, 0) + change
                 if delta:
                     self._active_journal.append("budget_settled", node_id=node.id, amount=delta, scope="child")

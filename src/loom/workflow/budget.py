@@ -28,15 +28,19 @@ class BudgetLedger:
         for name, value in amount.items(): self.reserved[name] = self.reserved.get(name, 0) + value
         return key
 
-    def settle(self, amount: dict[str, float | int], key: str = "") -> None:
+    def settle(self, amount: dict[str, float | int], key: str = "", *, check_reserved: bool = True) -> None:
         # Validate every resource before mutating so an overrun is atomic.
         for name, value in amount.items():
             limit = self.limits.get(name)
             if limit is not None and not isinstance(limit, dict) and self.used.get(name, 0) + value > limit:
                 raise BudgetExceeded(name)
-            reserved = self.reserved.get(name, 0)
-            if reserved and value > reserved:
-                raise BudgetExceeded(name)
+            # A child roll-up is the child's aggregate usage, authorized by its
+            # envelope (declared) or unbounded (unset); it is bounded by the hard
+            # limit above, not by the parent activation's single-step reservation.
+            if check_reserved:
+                reserved = self.reserved.get(name, 0)
+                if reserved and value > reserved:
+                    raise BudgetExceeded(name)
         for name, value in amount.items():
             remaining = max(0, self.reserved.get(name, 0) - value)
             if remaining:

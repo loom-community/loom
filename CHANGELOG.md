@@ -4,6 +4,16 @@ All notable changes to LOOM are documented here.
 
 ## Unreleased
 
+- Fix nested `subworkflow` runs with an **undeclared** child budget stopping at
+  depth ≥ 2: the child's rolled-up usage was settled against the subworkflow
+  activation's single-step reservation, so any child using more than one step
+  raised `budget exceeded: steps`. Per `spec/budget-semantics.md` an unset budget
+  dimension is unbounded and actual child usage rolls up subject to the parent's
+  hard limit, not the activation reservation. `BudgetLedger.settle` gains a
+  `check_reserved` flag (default unchanged); the child roll-up settles with
+  `check_reserved=False`, keeping the hard-limit check. Declared and undeclared
+  nesting now both complete at depths 1/2/3 (used = depth + 1 steps), hard limits
+  still stop structurally, and state isolation is unchanged.
 - Fix nested `subworkflow` child specs bypassing boundary validation: a parent
   spec could pass `SpecBoundary.check` while embedding a child with unknown node
   types, unreachable nodes, disallowed node types, or structure-limit violations,
