@@ -10,6 +10,15 @@ All notable changes to LOOM are documented here.
   verbatim and never re-interpolated; only these three are escapes, any other
   backslash stays literal. Unescaped `{{path}}` / `{{path | json}}` behavior is
   unchanged. Design §6.3 updated to document the convention (none was promised before).
+- Docs: clarify that the `$template` `inputs.` namespace is the **run-level input
+  contract** (design §6.1, written into state at run start), not a node's sibling
+  mapped inputs. The §6.3 example juxtaposed a sibling `limit: {$const: 20}` with
+  `{{inputs.limit}}`, which read as a sibling reference; the example comment and a
+  new namespace bullet now state that `{{inputs.X}}` resolves run-level inputs
+  (equivalently `{{state.X}}`, since inputs are written to state) and that sibling
+  mapped inputs are not a template namespace. **No behavior change** — this was
+  adjudicated not-a-defect; characterization tests pin the existing behavior.
+
 - Implement the `{{path | json}}` template filter promised by design §6.3 but
   previously unimplemented (it silently rendered `""`, as did any unknown filter).
   `| json` now serializes the resolved value with

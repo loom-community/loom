@@ -184,3 +184,22 @@ def test_lone_backslash_non_special_literal():
 
 def test_escape_plain_text_unchanged():
     assert render("no braces here") == "no braces here"
+
+
+# --- inputs. namespace is run-level inputs (characterization) -----------------
+# Design §6.1/§6.3: `inputs.` is the run-level input contract (written into state
+# at run start), NOT a node's sibling mapped inputs. These pin the documented
+# behavior so the doc clarification stays honest (no code change in this PR).
+
+
+def test_inputs_namespace_resolves_run_level_inputs():
+    assert render("{{inputs.limit}}", inputs={"limit": 99}) == "99"
+
+
+def test_inputs_namespace_missing_renders_empty():
+    assert render("{{inputs.absent}}", inputs={"limit": 99}) == ""
+
+
+def test_inputs_and_state_equivalent_for_run_level_field():
+    # Run-level inputs are written into state (§6.1), so both namespaces agree.
+    assert render("{{inputs.limit}}/{{state.limit}}", inputs={"limit": 99}, state={"limit": 99}) == "99/99"
