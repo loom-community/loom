@@ -4,6 +4,25 @@ All notable changes to LOOM are documented here.
 
 ## Unreleased
 
+- Fix loop nodes silently ignoring declarative bodies: the schema accepts
+  `loop.body` as a subgraph reference (IR design §5.3/§6.5/§9.6), but the runner
+  only executed callable bodies, so a schema-legal dict/str body completed with
+  `{"rounds": N}` while never running — no state writes, no child journal events.
+  A declarative body now executes as an isolated child subgraph once per round:
+  an embedded `WorkflowSpec` dump (dict) or a registered workflow name (str,
+  registry kind `workflow`). Only declared `carry` fields cross rounds and are
+  written back to the parent state at loop completion (journaled, and bounded by
+  the node's `writes` declaration); `until` is evaluated at the end of each round
+  against the parent state plus carried fields. Child budget usage rolls into the
+  parent ledger through a per-round envelope (reserved before execution, actual
+  settled, unused released), so parent hard limits stop the loop before dispatch.
+  A child that fails/stops/pauses propagates its status to the parent. Invalid
+  body shapes (non-spec dict, list, number, unregistered name) and statically
+  invalid child specs now fail closed with a terminal `invalid_loop_body` /
+  `unregistered_capability` error instead of silent success. Static validation
+  also rejects `carry` fields that are not declared state or exceed the node's
+  `writes`. Empty `{}` bodies and runtime callable bodies keep their prior
+  behavior (callables remain a non-serializable runtime convenience).
 - Extend the `SpecBoundary` static marker gate to the remaining model-visible
   metadata/reference surfaces, classified by zero-key flow evidence
   (`docs/design/loom-governance-marker-surfaces-20270102.md`, pinned by
@@ -35,7 +54,6 @@ All notable changes to LOOM are documented here.
   (equivalently `{{state.X}}`, since inputs are written to state) and that sibling
   mapped inputs are not a template namespace. **No behavior change** — this was
   adjudicated not-a-defect; characterization tests pin the existing behavior.
-
 - Implement the `{{path | json}}` template filter promised by design §6.3 but
   previously unimplemented (it silently rendered `""`, as did any unknown filter).
   `| json` now serializes the resolved value with
