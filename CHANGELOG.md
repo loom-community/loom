@@ -4,6 +4,15 @@ All notable changes to LOOM are documented here.
 
 ## Unreleased
 
+- Implement the `{{path | json}}` template filter promised by design §6.3 but
+  previously unimplemented (it silently rendered `""`, as did any unknown filter).
+  `| json` now serializes the resolved value with
+  `json.dumps(value, ensure_ascii=False, sort_keys=True)` — non-ASCII stays readable,
+  key order is deterministic — replacing the default `str()` stringify for that
+  placeholder. A missing key still resolves to `""` and the filter applies uniformly
+  (`json.dumps("") == '""'`). Only `json` is a known filter; any other filter name
+  (including chained filters) raises `ValueError` instead of being silently swallowed.
+  No-filter `{{path}}` keeps the existing `str()` behavior.
 - Fix `$template` placeholders never rendering: `resolve_ref`'s interpolation
   regex used doubled backslashes (`r"\\{\\{..."`), which match literal backslashes,
   so `{{...}}` was never substituted on any path (node `inputs` mappings and agent
@@ -11,8 +20,8 @@ All notable changes to LOOM are documented here.
   documented `state.` / `inputs.` namespaces (design §6.3): one namespace prefix is
   stripped, lookup is in the merged inputs+state context, a missing key renders as
   `""` and non-strings are stringified with `str()`. Node outputs remain referenced
-  via `$node`, not a template namespace. The documented `{{path | json}}` filter is
-  still unimplemented (separate feature, unchanged).
+  via `$node`, not a template namespace. (The `{{path | json}}` filter is implemented
+  in the entry above.)
 - Fix agent node execution crashing on a literal/reference `task`: the runner
   resolved `config["task"]` by special-casing only `$state` and passing any other
   dict to `state.get(...)` as a key, so a schema-legal `task` of `{"$const": ...}`,

@@ -712,3 +712,53 @@ async def test_agent_task_template_renders_in_nested_subworkflow(depth):
     result = await Runner(parent, registry=registry).run({"topic": "world"})
     assert result.status == "completed"
     assert agent.tasks == ["do world"]
+
+
+@pytest.mark.asyncio
+async def test_agent_task_json_filter_renders():
+    registry, agent = _task_registry()
+    spec = _agent_task_spec({"$template": "data={{state.obj | json}}"},
+                            state={"obj": {"type": "object"}})
+    result = await Runner(spec, registry=registry).run({"obj": {"b": 2, "a": 1}})
+    assert result.status == "completed"
+    assert agent.tasks == ['data={"a": 1, "b": 2}']
+
+
+@pytest.mark.asyncio
+async def test_node_inputs_json_filter_renders():
+    async def executor(node, inputs, state):
+        return {"ok": True}
+
+    spec = WorkflowSpec(
+        name="inputs-json", entry="n", state={"obj": {"type": "object"}},
+        nodes=[NodeBase(id="n", type="tool", inputs={"payload": {"$template": "{{state.obj | json}}"}},
+                        outputs={"ok": "ok"}, config={"tool": "t"})],
+    )
+    result = await Runner(spec, executor=executor).run({"obj": {"k": "世界"}})
+    assert result.status == "completed"
+    event = next(e for e in result.events if e.get("kind") == "node_completed" and e.get("activation_id") == "n")
+    assert event["inputs"]["payload"] == '{"k": "世界"}'
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("depth", [1, 2, 3])
+async def test_agent_task_json_filter_in_nested_subworkflow(depth):
+    registry, agent = _task_registry()
+    inner = _agent_task_spec({"$template": "data={{state.obj | json}}"}, state={"obj": {"type": "object"}})
+    parent = inner
+    for _ in range(depth):
+        parent = _wrap_subworkflow(parent)
+    result = await Runner(parent, registry=registry).run({"obj": {"a": 1}})
+    assert result.status == "completed"
+    assert agent.tasks == ['data={"a": 1}']
+
+
+@pytest.mark.asyncio
+async def test_agent_task_unknown_filter_fails_loudly():
+    registry, agent = _task_registry()
+    spec = _agent_task_spec({"$template": "data={{state.obj | bogus}}"}, state={"obj": {"type": "object"}})
+    result = await Runner(spec, registry=registry).run({"obj": {"a": 1}})
+    assert result.status == "failed"
+    assert result.stop_reason["type"] == "ValueError"
+    assert "unknown template filter" in result.stop_reason["message"]
+    assert agent.tasks == []  # never invoked with a silently-empty task

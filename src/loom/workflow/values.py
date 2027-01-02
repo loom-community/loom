@@ -1,4 +1,5 @@
 """Value references used by Workflow IR."""
+import json
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -53,17 +54,24 @@ def resolve_ref(ref: Any, *, state: dict[str, Any], inputs: dict[str, Any] | Non
         import re
         context = {**(inputs or {}), **state}
         def _lookup(m):
-            # {{path}} over the documented state. / inputs. namespaces (design
-            # §6.3); strip one namespace prefix, look up in the merged context,
-            # missing -> "", non-string -> str(). The pattern needs single
-            # backslashes: doubled ones match literal backslashes, so no
-            # placeholder ever rendered.
-            key = m.group(1)
+            # {{path}} / {{path | json}} over the documented state. / inputs.
+            # namespaces (design §6.3); strip one namespace prefix, look up in
+            # the merged context, missing -> "". No filter -> str(); `| json` ->
+            # json.dumps(value, ensure_ascii=False, sort_keys=True). Any other
+            # filter name raises ValueError (explicit, not silently swallowed).
+            path, sep, filt = m.group(1).partition("|")
+            path = path.strip()
             for prefix in ("state.", "inputs."):
-                if key.startswith(prefix):
-                    key = key[len(prefix):]
+                if path.startswith(prefix):
+                    path = path[len(prefix):]
                     break
-            return str(context.get(key, ""))
+            value = context.get(path, "")
+            if not sep:
+                return str(value)
+            filt = filt.strip()
+            if filt == "json":
+                return json.dumps(value, ensure_ascii=False, sort_keys=True)
+            raise ValueError(f"unknown template filter: {filt!r}")
         return re.sub(r"\{\{\s*([^}]+?)\s*\}\}", _lookup, raw["$template"])
     if "$node" in raw:
         value = (outputs or {}).get(raw["$node"])
