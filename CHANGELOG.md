@@ -4,6 +4,23 @@ All notable changes to LOOM are documented here.
 
 ## Unreleased
 
+- Extend the `SpecBoundary` static marker gate to the remaining model-visible
+  metadata/reference surfaces, classified by zero-key flow evidence
+  (`docs/design/loom-governance-marker-surfaces-20270102.md`, pinned by
+  `tests/workflow/test_marker_surface_flow.py`). Now scanned fail-closed:
+  agent `task` `$artifact` references (the runner stringifies the whole ref —
+  id, `media_type`, `sha256`, bytes — into the task text sent to the model),
+  agent `inputs["task"]` literal carriers (`$const` / `$template` / string),
+  and llm `inputs["prompt"]` literal carriers (resolved inputs override
+  `config["prompt"]`; a `$const` dict contributes its `user` field). Proven
+  unreachable surfaces are deliberately **not** scanned, with evidence and
+  regression pins instead: `$state` / `$node` identifiers (only resolved
+  runtime values reach the prompt, never the identifiers),
+  `config["model"]["name"]` (capability routing / request `model` field, never
+  `messages`; an unregistered name fails terminally before downstream nodes),
+  `spec.metadata` and `spec.extensions` (never read by the runner; opaque spec
+  hash only), llm prompt-slot `$artifact` / `$const` dicts without `user`
+  (render as empty prompt text), and agent inputs keys other than `task`.
 - Implement the `{{path | json}}` template filter promised by design §6.3 but
   previously unimplemented (it silently rendered `""`, as did any unknown filter).
   `| json` now serializes the resolved value with
@@ -43,8 +60,9 @@ All notable changes to LOOM are documented here.
   passed with `constitutional_violations=0`. Agent task literal carriers now go
   through the same forbidden-instruction and sealed-marker checks as `prompt`, and
   the prompt/tool scan recurses into subworkflow `spec_ref` children (the runner
-  executes them, so their inner llm/agent text is model-visible). Reference
-  identifiers (`$state` / `$node` / `$artifact`) are still not scanned; skill `args`
+  executes them, so their inner llm/agent text is model-visible). `$state` /
+  `$node` identifiers are still not scanned (runtime-resolved, never echoed);
+  `$artifact` task references are scanned by the entry above. Skill `args`
   (tool-input data) and inert loop `body` text are not model-visible prompt slots.
 - Parameter-based model/agent initialization: `OpenAICompatibleModel` now accepts
   optional `base_url`/`api_key`/`model` (explicit arguments win; omitted fields
