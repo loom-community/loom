@@ -330,7 +330,18 @@ class Runner:
                     # resolver, exactly like node.inputs. The old path only
                     # special-cased $state and handed any other dict to
                     # state.get(...) as a key -> TypeError: unhashable type.
-                    task = resolve_ref(config.get("task", ""), state=state.snapshot(),
+                    raw_task = config.get("task", "")
+                    # Enforce the same task shape static validation accepts
+                    # (ValueRef or a plain-string constant); reject illegal shapes
+                    # fail-closed instead of silently stringifying them.
+                    from .nodes import AgentTask
+                    try:
+                        AgentTask.validate_python(raw_task)
+                    except Exception:
+                        return {"error": {"code": "invalid_agent_task",
+                                          "message": "task must be a ValueRef ($state/$const/$template/$node/$artifact) or a string"},
+                                "terminal": True}
+                    task = resolve_ref(raw_task, state=state.snapshot(),
                                        inputs=inputs, outputs=outcomes or {})
                     result = await value.run(str(task))
                     return {"text": result.output} if hasattr(result, "output") else result

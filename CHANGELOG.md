@@ -4,6 +4,17 @@ All notable changes to LOOM are documented here.
 
 ## Unreleased
 
+- Align agent `task` shape between static validation and the runner. The runner
+  accepted a plain-string task (resolving it like a constant) while `AgentConfig`
+  rejected it as not a `ValueRef`; it also silently stringified illegal shapes
+  (numbers, lists, non-`ValueRef` dicts) that validation rejected. Per design
+  §5.2/§6.3 `task: ValueRef`, with a plain string treated as a `{"$const": ...}`
+  shorthand (the same scalar-constant convenience the shared resolver gives node
+  inputs). `AgentConfig.task` now coerces a plain string to a constant `ValueRef`,
+  and the runner enforces the shared `AgentTask` (`ValueRef | str`) shape,
+  failing closed with `invalid_agent_task` on illegal shapes. Legal string and
+  `$const`/`$template`/`$state`/`$node`/`$artifact` tasks pass both sides
+  (including nested subworkflows); illegal shapes are rejected by both.
 - Fix nested `subworkflow` runs with an **undeclared** child budget stopping at
   depth ≥ 2: the child's rolled-up usage was settled against the subworkflow
   activation's single-step reservation, so any child using more than one step

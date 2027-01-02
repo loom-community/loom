@@ -1,9 +1,14 @@
 """Node and edge schemas for WorkflowSpec."""
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator, model_validator
 
 from .values import ConstRef, ValueRef
+
+# Legal agent ``task`` shapes: a ValueRef ($state/$const/$template/$node/$artifact)
+# or a plain string constant shorthand. Shared by static validation and the runner
+# so both accept and reject exactly the same shapes (design §5.2/§6.3).
+AgentTask = TypeAdapter(ValueRef | str)
 
 
 class BudgetSpec(BaseModel):
@@ -98,6 +103,14 @@ class AgentConfig(BaseModel):
     preset: str | None = None
     agent_ref: str | None = None
     task: ValueRef = Field(default_factory=lambda: ConstRef.model_validate({"$const": ""}))
+    @field_validator("task", mode="before")
+    @classmethod
+    def _coerce_string_task(cls, value):
+        # A plain string is a constant shorthand for {"$const": value}; the runner
+        # resolves it identically. Illegal shapes still fail the ValueRef union.
+        if isinstance(value, str):
+            return {"$const": value}
+        return value
     tools: list[str] = []
     output_schema: dict[str, Any] | None = None
     @model_validator(mode="after")
