@@ -86,3 +86,21 @@ class WorkflowSpec(BaseModel):
     # Explicit aliases make the export available from both the IR and builder APIs.
     export_python = to_source
     to_python = to_source
+
+
+def parse_embedded_spec(data: Any) -> WorkflowSpec:
+    """Parse an embedded child spec (subworkflow ``spec_ref`` / loop ``body``).
+
+    Accepts a ``WorkflowSpec`` instance or a raw dump (ordinary pydantic dumps as
+    well as canonical alias dumps; the ``schema_`` field name is normalized to the
+    ``schema`` alias). Raises on invalid shapes so callers can fail closed.
+    """
+    if isinstance(data, WorkflowSpec):
+        return data
+    if not isinstance(data, dict):
+        raise ValueError(f"embedded spec must be a dict or WorkflowSpec, got {type(data).__name__}")
+    child = dict(data)
+    child["state"] = {name: ({key: value for key, value in field.items() if key != "schema_"}
+                             if isinstance(field, dict) else field)
+                      for name, field in child.get("state", {}).items()}
+    return WorkflowSpec.model_validate(child)

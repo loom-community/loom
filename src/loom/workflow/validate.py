@@ -20,6 +20,7 @@ from .nodes import (
     SubworkflowConfig,
 )
 from .registry import Registry
+from .spec import parse_embedded_spec
 
 
 @dataclass
@@ -149,6 +150,23 @@ def validate(spec, registry: Registry | None = None) -> ValidationResult:
                 elif node.writes and key not in node.writes: error("state_field", f"carry field not in node writes: {key}", f"nodes.{node.id}.carry")
         if config is not None and node.type == "gate" and config.get("max_retries", 0) < 0: error("finite_gate", f"gate max_retries must be non-negative: {node.id}")
         if node.retry and node.retry.max_attempts < 1: error("finite_retry", f"retry max_attempts must be positive: {node.id}")
+    # Nested subworkflow child specs receive the same validation as the parent
+    # (fail-closed). Violations are reported with a prefixed path so a legal
+    # parent cannot smuggle an invalid child through the boundary.
+    for node in nodes.values():
+        if node.type != "subworkflow": continue
+        config = node.config if isinstance(node.config, dict) else {}
+        raw = config.get("spec_ref") or config.get("spec")
+        if not raw: continue
+        try:
+            child = parse_embedded_spec(raw)
+            child_result = validate(child, registry)
+        except Exception as exc:
+            error("node_config", f"invalid subworkflow spec: {exc}", f"nodes.{node.id}.spec_ref")
+            continue
+        for issue in child_result.issues:
+            path = f"nodes.{node.id}.spec_ref" + (f".{issue.path}" if issue.path else "")
+            result.issues.append(ValidationIssue(issue.level, issue.code, issue.message, path))
     for edge in spec.edges:
         if edge.when:
             try: compile_expr(edge.when)

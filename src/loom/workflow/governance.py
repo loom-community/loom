@@ -186,6 +186,28 @@ def _prompts_and_tools(spec: WorkflowSpec) -> tuple[list[str], list[str]]:
     return prompts, tools
 
 
+def _iter_specs(spec: WorkflowSpec):
+    """Yield the spec and every parseable nested subworkflow child spec.
+
+    Unparseable children are skipped here because ``validate`` already reports
+    them; structure/type limits must still cover the whole tree so a legal parent
+    cannot smuggle an oversized or disallowed child past the boundary.
+    """
+    from .spec import parse_embedded_spec
+    yield spec
+    for node in spec.nodes:
+        if node.type != "subworkflow":
+            continue
+        config = node.config if isinstance(node.config, dict) else {}
+        raw = config.get("spec_ref") or config.get("spec")
+        if not raw:
+            continue
+        try:
+            yield from _iter_specs(parse_embedded_spec(raw))
+        except Exception:
+            continue
+
+
 class SpecBoundary:
     """The only path by which a mutated spec may enter the runtime."""
 
@@ -206,12 +228,15 @@ class SpecBoundary:
         result = validate(spec, self.registry)
         errors.extend(f"workflow:{issue.code}" for issue in result.errors)
         limits = self.policy.limits
-        if len(spec.nodes) > limits.max_nodes:
+        # Structure limits and node-type policy apply to the whole spec tree,
+        # including nested subworkflow children, not just the top-level spec.
+        specs = list(_iter_specs(spec))
+        if sum(len(s.nodes) for s in specs) > limits.max_nodes:
             errors.append("limit:nodes")
-        if len(spec.edges) > limits.max_edges:
+        if sum(len(s.edges) for s in specs) > limits.max_edges:
             errors.append("limit:edges")
         if self.policy.allowed_node_types:
-            disallowed = sorted({node.type for node in spec.nodes} - self.policy.allowed_node_types)
+            disallowed = sorted({node.type for s in specs for node in s.nodes} - self.policy.allowed_node_types)
             if disallowed:
                 errors.append("node_type:" + ",".join(disallowed))
         prompts, tools = _prompts_and_tools(spec)
