@@ -1,6 +1,9 @@
+from types import SimpleNamespace
+
 import pytest
 
 from loom import ScriptedModel, simple_agent
+from loom.core import ModelEvent
 from loom.workflow import (
     BudgetSpec,
     EdgeSpec,
@@ -10,6 +13,7 @@ from loom.workflow import (
     Runner,
     WorkflowSpec,
 )
+from loom.workflow.registry import Registry
 
 
 def spec(nodes, edges=(), budget=None, state=None):
@@ -471,3 +475,113 @@ async def test_terminal_node_records_resolved_inputs_in_journal():
     assert "inputs" in event, "terminal node_completed must carry resolved inputs"
     assert event["inputs"]["value"] == 99
     assert event["inputs"]["flag"] is True
+
+
+# --- A subworkflow child is a full Runner run (runner.py: Runner(child).run).
+# It must inherit the parent Registry, exactly like the fork/resume path does;
+# otherwise parent-registered capabilities are unregistered (or silently no-op
+# when their name collides with a default stub) inside every nested child.
+
+class _RecModel:
+    def __init__(self, log):
+        self.log = log
+
+    async def complete(self, request):
+        self.log.append("model")
+        yield ModelEvent(kind="text", text="llm output")
+
+
+class _RecAgent:
+    def __init__(self, log):
+        self.log = log
+
+    async def run(self, task):
+        self.log.append("agent")
+        return SimpleNamespace(output="agent output")
+
+
+class _RecTool:
+    def __init__(self, log):
+        self.log = log
+
+    def call(self, **kwargs):
+        self.log.append("tool")
+        return {"writes": {"skill": "yes"}}
+
+
+def _recording_registry(model_name="model"):
+    log = []
+    registry = Registry()
+    registry.register(model_name, kind="llm", value=_RecModel(log))
+    registry.register("worker", kind="agent", value=_RecAgent(log))
+    registry.register("lookup", kind="tool", value=_RecTool(log))
+    return registry, log
+
+
+def _recording_leaf(model_name="model"):
+    nodes = [NodeBase(id="l", type="llm", config={"model": {"name": model_name}}),
+             NodeBase(id="a", type="agent", config={"preset": "worker", "task": "go"}),
+             NodeBase(id="s", type="skill", config={"tool": "lookup", "args": {"value": "yes"}})]
+    return spec(nodes, [EdgeSpec(source="l", target="a"), EdgeSpec(source="a", target="s")],
+                budget=BudgetSpec(max_steps=100))
+
+
+def _wrap_subworkflow(inner):
+    return WorkflowSpec(name="parent", entry="s", budget=BudgetSpec(max_steps=100),
+                        nodes=[NodeBase(id="s", type="subworkflow",
+                                        config={"spec_ref": inner.model_dump()})])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("depth", [1, 2, 3])
+async def test_subworkflow_child_inherits_parent_registry(depth):
+    registry, log = _recording_registry()
+    parent = _recording_leaf()
+    for _ in range(depth):
+        parent = _wrap_subworkflow(parent)
+    result = await Runner(parent, registry=registry).run()
+    assert result.status == "completed"
+    # Each parent-registered capability is resolved and really called once inside
+    # the nested child; a fresh stub registry would leave the log empty.
+    assert log == ["model", "agent", "tool"]
+    assert not any(e.get("error", {}).get("code") == "unregistered_capability" for e in result.events)
+
+
+@pytest.mark.asyncio
+async def test_subworkflow_stub_collision_calls_real_model_not_noop():
+    # A custom model registered under a default stub name ("scripted") must still
+    # be called in the child; before the fix the child got the no-op stub and
+    # completed with zero model calls (silent no-op).
+    registry, log = _recording_registry(model_name="scripted")
+    leaf = spec([NodeBase(id="l", type="llm", config={"model": {"name": "scripted"}})])
+    result = await Runner(_wrap_subworkflow(leaf), registry=registry).run()
+    assert result.status == "completed"
+    assert result.outputs["s"]["error"] is None
+    assert log == ["model"]
+
+
+@pytest.mark.asyncio
+async def test_top_level_registered_capabilities_still_execute():
+    registry, log = _recording_registry()
+    result = await Runner(_recording_leaf(), registry=registry).run()
+    assert result.status == "completed"
+    assert log == ["model", "agent", "tool"]
+
+
+@pytest.mark.asyncio
+async def test_fork_run_preserves_custom_registry():
+    # The fork/resume path (runner.py:532) already forwards self.registry; guard
+    # that it keeps resolving parent-registered capabilities.
+    registry, log = _recording_registry()
+    result = await Runner(_recording_leaf(), registry=registry).fork_run([], run_id="fork")
+    assert result.status == "completed"
+    assert log == ["model", "agent", "tool"]
+
+
+@pytest.mark.asyncio
+async def test_fork_run_subworkflow_inherits_registry():
+    registry, log = _recording_registry()
+    parent = _wrap_subworkflow(_recording_leaf())
+    result = await Runner(parent, registry=registry).fork_run([], run_id="fork")
+    assert result.status == "completed"
+    assert log == ["model", "agent", "tool"]

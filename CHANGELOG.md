@@ -4,6 +4,12 @@ All notable changes to LOOM are documented here.
 
 ## Unreleased
 
+- Fix subworkflow child runs losing the parent `Registry`: the child `Runner` was
+  built without `self.registry`, so every nested child got a fresh registry of
+  no-op stubs and parent-registered custom models/agents/tools were either
+  `unregistered_capability` (zero calls) or, on a name collision with a default
+  stub such as `scripted`, a silent no-op (`completed` with zero model calls).
+  The child now inherits the parent registry, matching the fork/resume path.
 - Fix `SpecBoundary` static gate missing literal text in agent node `task` and in
   nested subworkflow specs: the boundary scanned only top-level `config["prompt"]`,
   so a candidate carrying a sealed marker or forbidden instruction in an agent
