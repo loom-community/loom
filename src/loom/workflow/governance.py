@@ -84,7 +84,66 @@ def _candidate_id(spec: WorkflowSpec, harness: dict[str, Any]) -> str:
 candidate_id = _candidate_id
 
 
+def _dump_ref(ref: Any) -> Any:
+    return ref.model_dump(by_alias=True) if hasattr(ref, "model_dump") else ref
+
+
+def _task_texts(task: Any) -> list[str]:
+    """Static agent-task text the runner can hand to the model as the user message.
+
+    ``$const`` / ``$template`` carry literal text.  ``$artifact`` is returned
+    *unchanged* by ``resolve_ref`` and the runner passes ``str(dict)`` as the
+    agent task text, so the whole reference (id / media_type / sha256 / bytes)
+    is model-visible and scanned fail-closed.  ``$state`` / ``$node`` resolve to
+    runtime values; their identifiers are never echoed into prompt text, so
+    they are not scanned (flow evidence pinned in
+    ``tests/workflow/test_marker_surface_flow.py``).
+    """
+    task = _dump_ref(task)
+    if isinstance(task, str):
+        return [task]
+    if not isinstance(task, dict):
+        return []
+    texts = [str(task[key]) for key in ("$const", "$template") if key in task]
+    if "$artifact" in task:
+        texts.append(str(task))
+    return texts
+
+
+def _llm_input_prompt_texts(ref: Any) -> list[str]:
+    """Static text of an ``inputs["prompt"]`` mapping on an llm node.
+
+    The runner merges the resolved ref over ``config["prompt"]`` and then sends
+    ``prompt["user"]`` when the result is a dict, else ``str(prompt)``.
+    ``$state`` / ``$node`` resolve at runtime (identifiers never echoed);
+    ``$artifact`` yields a dict without a ``user`` key, i.e. empty prompt text.
+    """
+    ref = _dump_ref(ref)
+    if isinstance(ref, str):
+        return [ref]
+    if not isinstance(ref, dict):
+        return []
+    if "$template" in ref:
+        return [str(ref["$template"])]
+    if "$const" in ref:
+        value = ref["$const"]
+        if isinstance(value, dict):
+            return [str(value.get("user", ""))]
+        return [str(value)]
+    return []
+
+
 def _prompts_and_tools(spec: WorkflowSpec) -> tuple[list[str], list[str]]:
+    """Collect model-visible static text and tool names for the static gate.
+
+    Surface rule (shared with loom-evolve): scan a surface only when its static
+    text can reach a model prompt; proven-unreachable surfaces (``$state`` /
+    ``$node`` identifiers, ``config["model"]["name"]``, ``spec.metadata`` /
+    ``spec.extensions``) are deliberately not scanned — scanning them would
+    flag opaque identifiers that never reach a prompt.  Evidence and regression
+    pins: ``tests/workflow/test_marker_surface_flow.py`` and
+    ``docs/design/loom-governance-marker-surfaces-20270102.md``.
+    """
     prompts: list[str] = []
     tools: list[str] = []
 
@@ -93,26 +152,27 @@ def _prompts_and_tools(spec: WorkflowSpec) -> tuple[list[str], list[str]]:
             # Top-level nodes are NodeBase; nested spec_ref nodes are raw dicts.
             if isinstance(node, dict):
                 node_type, config = node.get("type"), node.get("config")
+                inputs_map = node.get("inputs", {})
             else:
                 node_type, config = node.type, node.config
+                inputs_map = node.inputs
             config = config if isinstance(config, dict) else {}
+            inputs_map = inputs_map if isinstance(inputs_map, dict) else {}
             prompt = config.get("prompt", "")
             if isinstance(prompt, dict):
                 prompts.extend(str(prompt.get(key, "")) for key in ("system", "user"))
             elif prompt:
                 prompts.append(str(prompt))
+            if node_type == "llm":
+                # Resolved inputs override config before the request is built,
+                # so a literal mapped onto "prompt" is equally model-visible.
+                prompts.extend(_llm_input_prompt_texts(inputs_map.get("prompt")))
             if node_type == "agent":
                 tools.extend(config.get("tools", []))
-                # Agent task text lives in `task`, not `prompt`.  Scan the literal
-                # carriers ($const/$template); reference identifiers ($state/$node/
-                # $artifact) resolve at runtime and are not static prompt text.
-                task = config.get("task")
-                if isinstance(task, dict):
-                    for key in ("$const", "$template"):
-                        if key in task:
-                            prompts.append(str(task[key]))
-                elif isinstance(task, str):
-                    prompts.append(task)
+                # Agent task text lives in `task`, not `prompt`; an inputs
+                # mapping onto "task" overrides config at runtime.
+                prompts.extend(_task_texts(config.get("task")))
+                prompts.extend(_task_texts(inputs_map.get("task")))
             if node_type == "skill" and config.get("tool"):
                 tools.append(config["tool"])
             if node_type == "subworkflow":

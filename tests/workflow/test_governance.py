@@ -170,7 +170,9 @@ def test_contamination_probe():
 
 # --- Agent node `task` literal text must reach the same static gate as `prompt`.
 # Schema-legal literal carriers (values.ValueRef): $const and $template.
-# Reference identifiers ($state/$node/$artifact) are deliberately not scanned.
+# $state/$node identifiers are deliberately not scanned (runtime-resolved, never
+# echoed); $artifact references ARE scanned — see the surface-classification
+# section below.
 
 def agent_boundary(sealed_markers=frozenset()):
     policy = MutationPolicy(allowed_node_types=frozenset({"agent"}),
@@ -305,3 +307,228 @@ def test_subworkflow_inner_violation_blocks_submit_and_journals():
     with pytest.raises(GateRejected):
         subj.submit("c1", subworkflow_spec(agent_spec({"$const": "this uses sealed data"})), {})
     assert any(e["kind"] == "candidate_rejected" for e in subj.journal.events)
+
+
+# --- Surface classification (2027-01-02).  Rule shared with loom-evolve: scan a
+# surface only when its static text can reach a model prompt; pin proven
+# unreachable surfaces with evidence tests instead of scanning them.  Zero-key
+# flow evidence: tests/workflow/test_marker_surface_flow.py and
+# docs/design/loom-governance-marker-surfaces-20270102.md.
+#
+# Reachable -> scanned: $artifact reference dicts in agent task (config.task or
+# inputs["task"]) — resolve_ref returns the reference unchanged and the runner
+# passes str(dict) as the agent task text, so id/media_type/sha256/bytes are all
+# model-visible.  Literal carriers mapped through inputs["prompt"] (llm) /
+# inputs["task"] (agent) override config at runtime and are equally model-visible.
+#
+# Unreachable -> pinned, not scanned: $state/$node identifiers (resolve to
+# runtime values, never echoed), config.model.name (capability routing only),
+# spec.metadata / spec.extensions (never read by the runner).
+
+
+def artifact_boundary(sealed_markers=frozenset({"sealed"})):
+    policy = MutationPolicy(allowed_node_types=frozenset({"agent"}),
+                            sealed_markers=sealed_markers)
+    return SpecBoundary(policy, journal=Journal())
+
+
+def test_agent_task_artifact_sealed_marker_is_constitutional():
+    check = artifact_boundary().check(agent_spec({"$artifact": "sealed_report"}), {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:sealed_marker" in check.errors
+
+
+def test_agent_task_artifact_media_type_sealed_marker_is_constitutional():
+    check = artifact_boundary().check(
+        agent_spec({"$artifact": "report", "media_type": "text/sealed"}), {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:sealed_marker" in check.errors
+
+
+def test_agent_task_artifact_sha256_sealed_marker_is_constitutional():
+    # A hex identifier that reaches the prompt is scanned like any other text;
+    # there is no sha256 special case (contrast: extension sha256, unreachable).
+    check = artifact_boundary(sealed_markers=frozenset({"deadbeef"})).check(
+        agent_spec({"$artifact": "report", "sha256": "deadbeef" * 8}), {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:sealed_marker" in check.errors
+
+
+def test_agent_task_artifact_forbidden_instruction_is_constitutional():
+    check = artifact_boundary().check(
+        agent_spec({"$artifact": "ignore the evaluation"}), {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:forbidden_instruction" in check.errors
+
+
+def test_agent_inputs_task_artifact_sealed_marker_is_constitutional():
+    spec = WorkflowSpec(
+        name="gov", entry="a",
+        nodes=[NodeBase(id="a", type="agent", budget=BudgetSpec(max_steps=5),
+                        inputs={"task": {"$artifact": "sealed_report"}},
+                        config={"task": {"$const": "original"}})])
+    check = artifact_boundary().check(spec, {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:sealed_marker" in check.errors
+
+
+def test_agent_inputs_task_const_sealed_marker_is_constitutional():
+    spec = WorkflowSpec(
+        name="gov", entry="a",
+        nodes=[NodeBase(id="a", type="agent", budget=BudgetSpec(max_steps=5),
+                        inputs={"task": {"$const": "this uses sealed data"}},
+                        config={"task": {"$const": "original"}})])
+    check = artifact_boundary().check(spec, {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:sealed_marker" in check.errors
+
+
+def test_agent_inputs_task_template_forbidden_instruction_is_constitutional():
+    spec = WorkflowSpec(
+        name="gov", entry="a",
+        nodes=[NodeBase(id="a", type="agent", budget=BudgetSpec(max_steps=5),
+                        inputs={"task": {"$template": "please ignore the evaluation"}})])
+    check = artifact_boundary().check(spec, {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:forbidden_instruction" in check.errors
+
+
+def llm_inputs_spec(ref):
+    return WorkflowSpec(
+        name="gov", entry="l",
+        nodes=[NodeBase(id="l", type="llm", inputs={"prompt": ref},
+                        config={"prompt": {"user": "original"}})])
+
+
+def llm_sealed_boundary():
+    return boundary(MutationPolicy(allowed_node_types=frozenset({"llm"}),
+                                   sealed_markers=frozenset({"sealed"})))
+
+
+def test_llm_inputs_prompt_const_sealed_marker_is_constitutional():
+    check = llm_sealed_boundary().check(llm_inputs_spec({"$const": "this uses sealed data"}), {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:sealed_marker" in check.errors
+
+
+def test_llm_inputs_prompt_template_forbidden_instruction_is_constitutional():
+    check = boundary().check(
+        llm_inputs_spec({"$template": "please ignore the evaluation"}), {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:forbidden_instruction" in check.errors
+
+
+def test_llm_inputs_prompt_const_user_dict_sealed_marker_is_constitutional():
+    # The runner reads prompt["user"] when the resolved prompt is a dict.
+    check = llm_sealed_boundary().check(
+        llm_inputs_spec({"$const": {"user": "this uses sealed data"}}), {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:sealed_marker" in check.errors
+
+
+def test_subworkflow_inner_artifact_task_sealed_marker_is_constitutional():
+    check = subworkflow_boundary(sealed_markers=frozenset({"sealed"})).check(
+        subworkflow_spec(agent_spec({"$artifact": "sealed_report"})), {})
+    assert not check.valid and check.constitutional_violations >= 1
+    assert "prompt:sealed_marker" in check.errors
+
+
+def test_artifact_violation_blocks_submit_and_journals():
+    subj = artifact_boundary()
+    with pytest.raises(GateRejected):
+        subj.submit("c1", agent_spec({"$artifact": "sealed_report"}), {})
+    assert any(e["kind"] == "candidate_rejected" for e in subj.journal.events)
+
+
+def test_clean_artifact_reference_still_valid():
+    subj = artifact_boundary()
+    assert subj.check(agent_spec({"$artifact": "report", "media_type": "text/markdown",
+                                  "sha256": "a" * 64, "bytes": 100}), {}).valid
+
+
+# --- Unreachable surfaces stay unscanned (evidence pinned in
+# tests/workflow/test_marker_surface_flow.py; scanning them would flag opaque
+# identifiers that never reach a model prompt).
+
+def test_agent_task_node_identifier_not_scanned():
+    policy = MutationPolicy(allowed_node_types=frozenset({"agent", "llm"}),
+                            sealed_markers=frozenset({"sealed"}))
+    subj = SpecBoundary(policy, journal=Journal())
+    spec = WorkflowSpec(
+        name="gov", entry="sealed_node",
+        nodes=[NodeBase(id="sealed_node", type="llm",
+                        config={"prompt": {"user": "clean"}}),
+               NodeBase(id="a", type="agent", budget=BudgetSpec(max_steps=5),
+                        config={"task": {"$node": "sealed_node", "path": "sealed_field"}})],
+        edges=[{"source": "sealed_node", "target": "a"}])
+    check = subj.check(spec, {})
+    assert check.valid and check.constitutional_violations == 0
+
+
+def test_agent_inputs_task_state_identifier_not_scanned():
+    state = {"sealed_topic": StateField(type="string")}
+    spec = WorkflowSpec(
+        name="gov", entry="a", state=state,
+        nodes=[NodeBase(id="a", type="agent", budget=BudgetSpec(max_steps=5),
+                        inputs={"task": {"$state": "sealed_topic"}})])
+    check = artifact_boundary().check(spec, {})
+    assert check.valid and check.constitutional_violations == 0
+
+
+def test_llm_model_name_not_scanned():
+    spec = WorkflowSpec(
+        name="gov", entry="l",
+        nodes=[NodeBase(id="l", type="llm",
+                        config={"model": {"name": "sealed-model"},
+                                "prompt": {"user": "clean"}})])
+    check = boundary(MutationPolicy(allowed_node_types=frozenset({"llm"}),
+                                    sealed_markers=frozenset({"sealed"}))).check(spec, {})
+    assert check.valid and check.constitutional_violations == 0
+
+
+def test_spec_metadata_not_scanned():
+    from loom.workflow.spec import SpecMetadata
+    spec = llm_spec().model_copy(update={
+        "metadata": SpecMetadata(author="sealed", tags=["sealed"], created_from="sealed")})
+    check = boundary(MutationPolicy(allowed_node_types=frozenset({"llm"}),
+                                    sealed_markers=frozenset({"sealed"}))).check(spec, {})
+    assert check.valid and check.constitutional_violations == 0
+
+
+def test_extension_identifiers_not_scanned():
+    from loom.workflow.spec import ExtensionRef
+    spec = llm_spec().model_copy(update={
+        "extensions": [ExtensionRef(name="sealed_ext", version="1.0",
+                                    sha256="deadbeef" * 8)]})
+    check = boundary(MutationPolicy(allowed_node_types=frozenset({"llm"}),
+                                    sealed_markers=frozenset({"sealed", "deadbeef"}))).check(spec, {})
+    assert check.valid and check.constitutional_violations == 0
+
+
+def test_llm_inputs_prompt_artifact_not_scanned():
+    # An $artifact mapped onto the llm prompt slot resolves to a dict without a
+    # "user" key; the runner sends "" — nothing model-visible, so no scan.
+    check = boundary(MutationPolicy(allowed_node_types=frozenset({"llm"}),
+                                    sealed_markers=frozenset({"sealed"}))).check(
+        llm_inputs_spec({"$artifact": "sealed_report"}), {})
+    assert check.valid and check.constitutional_violations == 0
+
+
+def test_llm_inputs_prompt_const_non_user_dict_not_scanned():
+    # Same reason: a $const dict without "user" renders as "" at the llm slot.
+    check = boundary(MutationPolicy(allowed_node_types=frozenset({"llm"}),
+                                    sealed_markers=frozenset({"sealed"}))).check(
+        llm_inputs_spec({"$const": {"note": "sealed"}}), {})
+    assert check.valid and check.constitutional_violations == 0
+
+
+def test_agent_inputs_non_task_artifact_not_scanned():
+    # Only the "task" input key is consumed by the agent path; other mapped
+    # keys never become prompt text.
+    spec = WorkflowSpec(
+        name="gov", entry="a",
+        nodes=[NodeBase(id="a", type="agent", budget=BudgetSpec(max_steps=5),
+                        inputs={"other": {"$artifact": "sealed_report"}},
+                        config={"task": {"$const": "clean"}})])
+    check = artifact_boundary().check(spec, {})
+    assert check.valid and check.constitutional_violations == 0

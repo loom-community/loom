@@ -762,3 +762,81 @@ async def test_agent_task_unknown_filter_fails_loudly():
     assert result.stop_reason["type"] == "ValueError"
     assert "unknown template filter" in result.stop_reason["message"]
     assert agent.tasks == []  # never invoked with a silently-empty task
+
+
+@pytest.mark.asyncio
+async def test_agent_task_escaped_braces_literal():
+    registry, agent = _task_registry()
+    spec = _agent_task_spec({"$template": r"\{{state.x}}"}, state={"x": {"type": "string"}})
+    result = await Runner(spec, registry=registry).run({"x": "VAL"})
+    assert result.status == "completed"
+    assert agent.tasks == ["{{state.x}}"]
+
+
+@pytest.mark.asyncio
+async def test_node_inputs_escaped_braces_literal():
+    async def executor(node, inputs, state):
+        return {"ok": True}
+
+    spec = WorkflowSpec(
+        name="inputs-escape", entry="n", state={"x": {"type": "string"}},
+        nodes=[NodeBase(id="n", type="tool", inputs={"payload": {"$template": r"\{{state.x}}"}},
+                        outputs={"ok": "ok"}, config={"tool": "t"})],
+    )
+    result = await Runner(spec, executor=executor).run({"x": "VAL"})
+    assert result.status == "completed"
+    event = next(e for e in result.events if e.get("kind") == "node_completed" and e.get("activation_id") == "n")
+    assert event["inputs"]["payload"] == "{{state.x}}"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("depth", [1, 2, 3])
+async def test_agent_task_escaped_braces_in_nested_subworkflow(depth):
+    registry, agent = _task_registry()
+    inner = _agent_task_spec({"$template": r"\{{state.x}}"}, state={"x": {"type": "string"}})
+    parent = inner
+    for _ in range(depth):
+        parent = _wrap_subworkflow(parent)
+    result = await Runner(parent, registry=registry).run({"x": "VAL"})
+    assert result.status == "completed"
+    assert agent.tasks == ["{{state.x}}"]
+
+
+@pytest.mark.asyncio
+async def test_inputs_namespace_is_run_level_not_sibling_mapped():
+    # Characterization (design §6.1/§6.3): {{inputs.limit}} reads the run-level
+    # input contract, NOT the node's sibling mapped input limit=$const 20.
+    async def executor(node, inputs, state):
+        return {"ok": True}
+
+    spec = WorkflowSpec(
+        name="inputs-ns", entry="n",
+        state={"limit": {"type": "integer"}, "topic": {"type": "string"}},
+        nodes=[NodeBase(id="n", type="tool",
+                        inputs={"limit": {"$const": 20},
+                                "prompt": {"$template": "limit={{inputs.limit}} topic={{state.topic}}"}},
+                        outputs={"ok": "ok"}, config={"tool": "t"})],
+    )
+    result = await Runner(spec, executor=executor).run({"limit": 99, "topic": "world"})
+    assert result.status == "completed"
+    ev = next(e for e in result.events if e.get("kind") == "node_completed" and e.get("activation_id") == "n")
+    assert ev["inputs"]["limit"] == 20          # sibling mapped input resolves normally
+    assert ev["inputs"]["prompt"] == "limit=99 topic=world"  # {{inputs.limit}} = run-level 99, not 20
+
+
+@pytest.mark.asyncio
+async def test_inputs_namespace_sibling_not_visible_without_run_level():
+    async def executor(node, inputs, state):
+        return {"ok": True}
+
+    spec = WorkflowSpec(
+        name="inputs-ns2", entry="n", state={"topic": {"type": "string"}},
+        nodes=[NodeBase(id="n", type="tool",
+                        inputs={"limit": {"$const": 20},
+                                "prompt": {"$template": "limit={{inputs.limit}}"}},
+                        outputs={"ok": "ok"}, config={"tool": "t"})],
+    )
+    result = await Runner(spec, executor=executor).run({"topic": "world"})
+    assert result.status == "completed"
+    ev = next(e for e in result.events if e.get("kind") == "node_completed" and e.get("activation_id") == "n")
+    assert ev["inputs"]["prompt"] == "limit="   # sibling 20 not a template namespace; missing -> ""
