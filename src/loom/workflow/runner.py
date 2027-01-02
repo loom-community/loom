@@ -423,7 +423,7 @@ class Runner:
                         per_tool=getattr(child_budget, "per_tool", {}) if child_budget is not None else {})
                 else:
                     child_limit = child_budget
-                result = await Runner(child, self.store, executor).run(state.snapshot(), run_id=child_run_id, budget_override=child_limit)
+                result = await Runner(child, self.store, executor, self.registry).run(state.snapshot(), run_id=child_run_id, budget_override=child_limit)
                 # Settle only the delta since the last settlement; cumulative
                 # child usage is read from the child ledger, never re-summed
                 # from its journal on every resume.
