@@ -72,3 +72,67 @@ def test_template_outputs_are_not_a_template_namespace():
 def test_template_state_prefix_strips_only_once():
     # A state key literally named "inputs.foo" must survive a single state. strip.
     assert render("{{state.inputs.foo}}", state={"inputs.foo": "ok"}) == "ok"
+
+
+# --- {{path | json}} filter (design §6.3) -------------------------------------
+# Convention (stated, pinned here): the filter JSON-serializes the resolved value
+# with json.dumps(value, ensure_ascii=False, sort_keys=True); it replaces the
+# default str() stringify for that placeholder. Only `json` is a known filter;
+# any other filter name raises ValueError (explicit, not silently swallowed).
+import json
+
+import pytest
+
+
+def test_json_filter_serializes_dict():
+    assert render("{{state.obj | json}}", state={"obj": {"b": 2, "a": 1}}) == '{"a": 1, "b": 2}'
+
+
+def test_json_filter_nested_structure():
+    val = {"a": [1, {"x": True}], "n": None}
+    assert render("{{state.obj | json}}", state={"obj": val}) == json.dumps(val, ensure_ascii=False, sort_keys=True)
+
+
+def test_json_filter_non_string_scalars():
+    assert render("{{state.n | json}}", state={"n": 3}) == "3"
+    assert render("{{state.flag | json}}", state={"flag": True}) == "true"
+    assert render("{{state.none | json}}", state={"none": None}) == "null"
+
+
+def test_json_filter_non_ascii_kept_readable():
+    # ensure_ascii=False: Chinese stays readable rather than \uXXXX escapes.
+    assert render("{{state.topic | json}}", state={"topic": "世界"}) == '"世界"'
+
+
+def test_json_filter_missing_key_serializes_empty_default():
+    # Missing key resolves to "" (existing convention), then the filter applies
+    # uniformly to that value: json.dumps("") == '""'.
+    assert render("{{state.absent | json}}") == '""'
+
+
+def test_json_filter_with_inputs_namespace():
+    assert render("{{inputs.obj | json}}", inputs={"obj": {"k": "v"}}) == '{"k": "v"}'
+
+
+def test_json_filter_whitespace_trimmed():
+    assert render("{{  state.obj  |  json  }}", state={"obj": {"a": 1}}) == '{"a": 1}'
+
+
+def test_no_filter_keeps_str_stringify():
+    # Without a filter the existing str() behavior is unchanged (Python repr).
+    assert render("{{state.obj}}", state={"obj": {"a": 1}}) == "{'a': 1}"
+
+
+def test_unknown_filter_raises():
+    with pytest.raises(ValueError, match="unknown template filter"):
+        render("{{state.obj | bogus}}", state={"obj": {"a": 1}})
+
+
+def test_multiple_filters_rejected():
+    with pytest.raises(ValueError, match="unknown template filter"):
+        render("{{state.obj | json | extra}}", state={"obj": {"a": 1}})
+
+
+def test_json_filter_sort_keys_deterministic():
+    val = {"z": 1, "a": 2, "m": 3}
+    assert render("{{state.obj | json}}", state={"obj": val}) == '{"a": 2, "m": 3, "z": 1}'
