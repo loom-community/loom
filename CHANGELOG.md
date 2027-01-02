@@ -4,6 +4,14 @@ All notable changes to LOOM are documented here.
 
 ## Unreleased
 
+- Fix agent node execution crashing on a literal/reference `task`: the runner
+  resolved `config["task"]` by special-casing only `$state` and passing any other
+  dict to `state.get(...)` as a key, so a schema-legal `task` of `{"$const": ...}`,
+  `{"$template": ...}`, `{"$node": ...}` or `{"$artifact": ...}` raised
+  `TypeError: unhashable type: 'dict'` (terminal node failure). Agent `task` is now
+  resolved with the shared `resolve_ref` resolver — the same one used for
+  `node.inputs` — so every legal `ValueRef` shape resolves instead of crashing,
+  including inside nested subworkflow children. `$state` resolution is unchanged.
 - Fix subworkflow child runs losing the parent `Registry`: the child `Runner` was
   built without `self.registry`, so every nested child got a fresh registry of
   no-op stubs and parent-registered custom models/agents/tools were either
